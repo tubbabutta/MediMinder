@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Debug/local only: cleartext to emulator host / adb reverse loopback. -->
+<!-- Debug: cleartext only to Magrathea Tailscale API host. All other cleartext blocked. -->
 <network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">
-        <domain includeSubdomains="true">10.0.2.2</domain>
-        <domain includeSubdomains="true">127.0.0.1</domain>
-        <domain includeSubdomains="true">localhost</domain>
+        <domain includeSubdomains="true">magrathea.tail84381b.ts.net</domain>
+        <domain includeSubdomains="false">100.75.163.34</domain>
     </domain-config>
 </network-security-config>
