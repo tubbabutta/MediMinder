@@ -59,6 +59,9 @@ class CheckInActivity : AppCompatActivity() {
         binding.snoozeButton.setOnClickListener { submit("snoozed", "") }
         binding.skipButton.setOnClickListener { submit("skipped", "") }
         binding.refreshButton.setOnClickListener { loadPrompt() }
+        binding.scanLabelButton.setOnClickListener {
+            startActivity(android.content.Intent(this, LabelScanActivity::class.java))
+        }
 
         if (BuildConfig.DEBUG) {
             binding.testReminderButton.visibility = View.VISIBLE

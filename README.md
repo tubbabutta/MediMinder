@@ -63,16 +63,28 @@ Patient flow on Pixel / emulator:
 - The API rotates medications on a **~monthly** cadence after an answer, and advances question types so the same field is not re-asked next.
 - Soft daily cap: at most **two** answered/skipped prompts per UTC day (snoozes do not burn the allowance).
 
+## Prescription label camera import
+
+Android can import a medication from a **photo of the Rx label**:
+
+1. From the check-in screen, tap **Scan prescription label**.
+2. **Take photo** (system camera) or **Choose from gallery**.
+3. **ML Kit Text Recognition** runs on-device; fields (name, dose, schedule, purpose, refill date) are extracted locally.
+4. If the on-device parse is weak, the app may call optional **`POST /api/medications/parse-assist`** with OCR text only (no image upload). This still does **not** save anything.
+5. Review and edit on the **Confirm details** screen.
+6. Tap **Create medication** or **Update medication** (when the name matches an existing med). Nothing is written until this confirm step.
+
 ### Run on emulator
 
 1. Start the API: `docker compose up --build` (or `go run ./cmd/server` with Postgres).
-2. Add at least one medication in the web UI (http://localhost:8080).
+2. Add at least one medication in the web UI (http://localhost:8080) if you want check-ins; label import can also create the first med.
 3. Open `android/` in Android Studio, run on an API 29+ emulator.
 4. Default API base URL is `http://10.0.2.2:8080` (host loopback from the emulator).
 5. Sign in with bootstrap credentials from `.env` / `.env.example`.
 6. Allow notifications when prompted.
 7. Answer with **Yes/No** or the text field; try **Remind me later** and **Skip for now**.
 8. Debug builds show **Send test reminder** to post a notification immediately without waiting for 10:00/16:00.
+9. Label import on emulator: use the emulator camera (VirtualScene / webcam) or **Choose from gallery** after `adb push`ing a sample label image, then confirm fields before save.
 
 ### Run on a Pixel (USB)
 
@@ -80,11 +92,12 @@ Patient flow on Pixel / emulator:
 2. Forward the host API port: `adb reverse tcp:8080 tcp:8080`
 3. In `android/app/build.gradle.kts`, set `API_BASE_URL` to `"http://127.0.0.1:8080"`, sync, and run on the device.
 4. Sign in, allow notifications, use **Send test reminder** (debug) or wait for the scheduled slots.
+5. Label import: tap **Scan prescription label**, photograph a real bottle/label in good light, edit the confirm screen, then create or update. Verify the med appears in the web list / PDF export.
 
 ### API tests (host)
 
 ```bash
-go test ./internal/checkin/...
+go test ./internal/checkin/... ./internal/labelparse/...
 ```
 
 ## Security basics in this skeleton
@@ -102,6 +115,9 @@ go test ./internal/checkin/...
 - `GET /api/check-ins/next` (Bearer) → `{ prompt, remaining_today }` (`prompt` may be `null`)
 - `POST /api/check-ins` (Bearer) → body `{ medication_id, question_type, response, status }` where `status` is `answered` / `snoozed` / `skipped`
 - `GET /api/medications` (Bearer)
+- `POST /api/medications` (Bearer) → create from confirmed label fields `{ name, dose, schedule, purpose, refill_date, active }`
+- `PUT /api/medications/{id}` (Bearer) → update after confirm
+- `POST /api/medications/parse-assist` (Bearer) → optional OCR-text assist `{ raw_text }` → parsed fields (never saves)
 
 ## Requirements source
 
