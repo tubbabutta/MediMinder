@@ -4,7 +4,6 @@ import android.app.DatePickerDialog
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.mediminder.app.R
@@ -34,7 +33,7 @@ class ConfirmLabelActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         session = SessionStore(this)
         if (session.token.isNullOrBlank()) {
-            startActivity(Intent(this, LoginActivity::class.java))
+            startActivity(Intent(this, CheckInActivity::class.java))
             finish()
             return
         }
@@ -95,7 +94,6 @@ class ConfirmLabelActivity : AppCompatActivity() {
     }
 
     private fun refreshMatch() {
-        val token = session.token ?: return
         val typed = binding.nameInput.text?.toString().orEmpty().trim()
         if (typed.length < 3) {
             matched = null
@@ -105,6 +103,7 @@ class ConfirmLabelActivity : AppCompatActivity() {
         }
         lifecycleScope.launch {
             try {
+                val token = session.token ?: return@launch
                 val meds = withContext(Dispatchers.IO) { api.listMedications(token) }
                 matched = meds.firstOrNull {
                     it.name.equals(typed, ignoreCase = true) ||
@@ -134,10 +133,9 @@ class ConfirmLabelActivity : AppCompatActivity() {
     }
 
     private fun saveConfirmed() {
-        val token = session.token ?: return
         val name = binding.nameInput.text?.toString().orEmpty().trim()
         if (name.isEmpty()) {
-            Toast.makeText(this, R.string.label_name_required, Toast.LENGTH_SHORT).show()
+            showFormStatus(getString(R.string.label_name_required))
             return
         }
         val dose = binding.doseInput.text?.toString().orEmpty().trim()
@@ -145,12 +143,18 @@ class ConfirmLabelActivity : AppCompatActivity() {
         val purpose = binding.purposeInput.text?.toString().orEmpty().trim()
         val refill = binding.refillInput.text?.toString().orEmpty().trim()
         if (refill.isNotEmpty() && !refill.matches(Regex("""\d{4}-\d{2}-\d{2}"""))) {
-            Toast.makeText(this, R.string.label_refill_format, Toast.LENGTH_SHORT).show()
+            showFormStatus(getString(R.string.label_refill_format))
             return
         }
         binding.saveButton.isEnabled = false
         lifecycleScope.launch {
             try {
+                val token = session.token
+                if (token.isNullOrBlank()) {
+                    showFormStatus(getString(R.string.error_connect))
+                    binding.saveButton.isEnabled = true
+                    return@launch
+                }
                 withContext(Dispatchers.IO) {
                     val existing = matched
                     if (existing != null) {
@@ -176,17 +180,18 @@ class ConfirmLabelActivity : AppCompatActivity() {
                         )
                     }
                 }
-                Toast.makeText(this@ConfirmLabelActivity, R.string.label_saved, Toast.LENGTH_SHORT).show()
+                showFormStatus(getString(R.string.label_saved))
                 finish()
             } catch (e: Exception) {
                 binding.saveButton.isEnabled = true
-                Toast.makeText(
-                    this@ConfirmLabelActivity,
-                    e.message ?: getString(R.string.label_save_failed),
-                    Toast.LENGTH_LONG
-                ).show()
+                showFormStatus(e.message ?: getString(R.string.label_save_failed))
             }
         }
+    }
+
+    private fun showFormStatus(message: String) {
+        binding.formStatus.visibility = View.VISIBLE
+        binding.formStatus.text = message
     }
 
     private fun normalize(value: String): String =

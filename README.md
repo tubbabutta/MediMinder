@@ -6,7 +6,7 @@ This repository is an MVP scaffold:
 
 - **Go API** with session auth, CSRF on cookie form posts, login/invite rate limits, and parameterized Postgres queries
 - **Web UI** for bulk setup, caregiver invites (accept link), medication edit, and PDF export
-- **Kotlin Android app** (Pixel-oriented) for 1–2 daily single-question check-ins with snooze/skip, plus on-device label OCR
+- **Kotlin Android app** (Pixel-oriented) for 1–2 daily single-question check-ins with a calm **Not now** exit, plus on-device label OCR (Material 3)
 - **Docker Compose** for local Postgres + API (Postgres is not published to the host by default)
 
 ## Quick start (local)
@@ -45,7 +45,7 @@ go run ./cmd/server
 | Auth / CSRF | `internal/auth`, `internal/csrf`, `internal/middleware` | bcrypt, hashed sessions, CSRF age check, rate limits |
 | Web UI | `web/templates`, `web/static` | Login, med list search/filter, caregivers, invite accept, PDF |
 | PDF export | `internal/pdf` | Drug name + refill or last checked (+ purpose) |
-| Android | `android/` | Login, notifications, check-in, encrypted session, label import |
+| Android | `android/` | Material 3 check-in hub, notifications, encrypted session, label import; debug skips login UI |
 | Check-in helpers | `internal/checkin` | Daily cap (2), question rotation, snooze/skip delays |
 
 ## Roles
@@ -57,10 +57,11 @@ go run ./cmd/server
 
 Patient flow on Pixel / emulator:
 
-- After sign-in, the app schedules **two soft local reminders** (about 10:00 and 16:00 device time).
+- **Debug builds** open straight to check-in (silent bootstrap session; no email/password screen). **Release** still uses sign-in.
+- The app schedules **two soft local reminders** (about 10:00 and 16:00 device time).
 - Each notification opens **one** question: still taking / when / how much for a single medication.
-- **Remind me later** (snooze) and **Skip for now** are always available.
-- When caught up, the screen offers **Add a medicine from a bottle** (label scan) and **Sign out**.
+- Primary answers stay large; the only soft exit is **Not now** (asks again later).
+- When caught up, the hub offers **Add a medicine from a bottle** (label scan) and **Sign out**.
 - The API rotates medications on a **~monthly** cadence after an answer.
 - Soft daily cap: at most **two** answered/skipped prompts per UTC day (enforced on submit; snoozes do not burn the allowance).
 
@@ -77,8 +78,8 @@ Patient flow on Pixel / emulator:
 
 1. Start the API: `docker compose up --build`.
 2. Open `android/` in Android Studio, run a **debug** build on an API 29+ emulator (`http://10.0.2.2:8080`).
-3. Sign in with bootstrap credentials; allow notifications when prompted.
-4. Release builds require HTTPS and disallow cleartext.
+3. The app opens check-in with no login form (uses local bootstrap credentials from BuildConfig only). Allow notifications when prompted.
+4. Release builds show sign-in, require HTTPS, and disallow cleartext.
 
 ### Run on a Pixel (USB)
 

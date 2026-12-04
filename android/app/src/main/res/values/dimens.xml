@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="screen_padding_horizontal">28dp</dimen>
+    <dimen name="screen_padding_vertical">32dp</dimen>
+    <dimen name="primary_button_height">72dp</dimen>
+    <dimen name="secondary_button_height">64dp</dimen>
+    <dimen name="space_after_title">8dp</dimen>
+    <dimen name="space_before_prompt">32dp</dimen>
+    <dimen name="space_before_actions">28dp</dimen>
+</resources>

@@ -9,37 +9,37 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="28dp">
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:paddingTop="@dimen/screen_padding_vertical"
+        android:paddingBottom="40dp">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/label_confirm_title"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            android:textAppearance="@style/TextAppearance.MediMinder.ScreenTitle" />
 
         <TextView
             android:id="@+id/confirmHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/space_after_title"
             android:text="@string/label_confirm_subtitle"
-            android:textSize="16sp" />
+            android:textAppearance="@style/TextAppearance.MediMinder.Support" />
 
         <TextView
             android:id="@+id/matchHint"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:textColor="#0F5C4C"
-            android:textSize="15sp"
+            android:textAppearance="@style/TextAppearance.MediMinder.Status"
             android:visibility="gone" />
 
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MediMinder.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
-            app:boxStrokeWidth="2dp">
+            android:layout_marginTop="20dp">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/nameInput"
@@ -52,10 +52,10 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MediMinder.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:boxStrokeWidth="2dp">
+            android:layout_marginTop="12dp">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/doseInput"
@@ -68,10 +68,10 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MediMinder.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:boxStrokeWidth="2dp">
+            android:layout_marginTop="12dp">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/scheduleInput"
@@ -84,10 +84,10 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MediMinder.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            app:boxStrokeWidth="2dp">
+            android:layout_marginTop="12dp">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/purposeInput"
@@ -100,10 +100,10 @@
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.textfield.TextInputLayout
+            style="@style/Widget.MediMinder.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            app:boxStrokeWidth="2dp"
             app:endIconMode="custom"
             app:endIconDrawable="@android:drawable/ic_menu_my_calendar"
             app:endIconContentDescription="@string/label_pick_date">
@@ -119,12 +119,20 @@
                 android:minHeight="56dp" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/toggleRawButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
+        <TextView
+            android:id="@+id/formStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="12dp"
+            android:textAppearance="@style/TextAppearance.MediMinder.Status"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/toggleRawButton"
+            style="@style/Widget.MediMinder.Button.Text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:text="@string/label_show_ocr"
             android:visibility="gone" />
 
@@ -133,24 +141,23 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:textColor="#555555"
+            android:textAppearance="@style/TextAppearance.MediMinder.Support"
             android:textSize="13sp"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/saveButton"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="@dimen/primary_button_height"
             android:layout_marginTop="20dp"
-            android:text="@string/label_save"
-            android:textSize="18sp" />
+            android:text="@string/label_save" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/retakeButton"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/Widget.MediMinder.Button.Outlined"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="8dp"
+            android:layout_height="@dimen/secondary_button_height"
+            android:layout_marginTop="10dp"
             android:text="@string/label_retake" />
     </LinearLayout>
 </ScrollView>

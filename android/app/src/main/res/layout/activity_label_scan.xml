@@ -8,54 +8,44 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="28dp">
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:paddingTop="@dimen/screen_padding_vertical"
+        android:paddingBottom="40dp">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textColor="#0F5C4C"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:text="@string/label_scan_title"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            android:textAppearance="@style/TextAppearance.MediMinder.ScreenTitle" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/space_after_title"
             android:text="@string/label_scan_subtitle"
-            android:textSize="16sp" />
+            android:textAppearance="@style/TextAppearance.MediMinder.Support" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/takePhotoButton"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:layout_marginTop="28dp"
-            android:text="@string/label_take_photo"
-            android:textSize="18sp" />
+            android:layout_height="@dimen/primary_button_height"
+            android:layout_marginTop="@dimen/space_before_actions"
+            android:text="@string/label_take_photo" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/pickPhotoButton"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            style="@style/Widget.MediMinder.Button.Outlined"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="@dimen/secondary_button_height"
             android:layout_marginTop="12dp"
-            android:text="@string/label_pick_photo"
-            android:textSize="18sp" />
+            android:text="@string/label_pick_photo" />
 
         <TextView
             android:id="@+id/statusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:textSize="15sp"
+            android:textAppearance="@style/TextAppearance.MediMinder.Status"
             android:visibility="gone" />
 
         <ProgressBar
@@ -65,14 +55,15 @@
             android:layout_height="wrap_content"
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="16dp"
+            android:indeterminateTint="?attr/colorPrimary"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/cancelButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
+            style="@style/Widget.MediMinder.Button.Text"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:text="@string/label_cancel" />
+            android:layout_marginTop="16dp"
+            android:text="@string/label_back" />
     </LinearLayout>
 </ScrollView>

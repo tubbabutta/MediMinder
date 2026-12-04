@@ -12,7 +12,7 @@ import com.mediminder.app.ui.CheckInActivity
 
 /**
  * Soft, low-pressure notifications for one daily check-in question.
- * Never uses alarm-style urgency; snooze/skip remain available in-app.
+ * Never uses alarm-style urgency; Not now remains available in-app.
  */
 object CheckInNotifier {
     const val CHANNEL_ID = "gentle_check_ins"
