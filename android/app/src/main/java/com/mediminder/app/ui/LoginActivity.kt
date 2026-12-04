@@ -8,6 +8,7 @@ import androidx.lifecycle.lifecycleScope
 import com.mediminder.app.data.SessionStore
 import com.mediminder.app.databinding.ActivityLoginBinding
 import com.mediminder.app.network.ApiClient
+import com.mediminder.app.notify.CheckInScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -21,8 +22,7 @@ class LoginActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         session = SessionStore(this)
         if (!session.token.isNullOrBlank()) {
-            startActivity(Intent(this, CheckInActivity::class.java))
-            finish()
+            goToCheckIn()
             return
         }
         binding = ActivityLoginBinding.inflate(layoutInflater)
@@ -35,12 +35,17 @@ class LoginActivity : AppCompatActivity() {
                 try {
                     val token = withContext(Dispatchers.IO) { api.login(email, password) }
                     session.token = token
-                    startActivity(Intent(this@LoginActivity, CheckInActivity::class.java))
-                    finish()
+                    CheckInScheduler.ensureScheduled(this@LoginActivity)
+                    goToCheckIn()
                 } catch (e: Exception) {
                     Toast.makeText(this@LoginActivity, e.message ?: "Login failed", Toast.LENGTH_LONG).show()
                 }
             }
         }
+    }
+
+    private fun goToCheckIn() {
+        startActivity(Intent(this, CheckInActivity::class.java))
+        finish()
     }
 }

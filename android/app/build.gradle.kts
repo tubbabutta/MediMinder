@@ -13,6 +13,8 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
+        // Emulator → host machine. For a USB Pixel use `adb reverse tcp:8080 tcp:8080`
+        // and switch this to "http://127.0.0.1:8080".
         buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
     }
 

@@ -8,6 +8,11 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
 
+data class NextCheckInResult(
+    val prompt: JSONObject?,
+    val remainingToday: Int
+)
+
 class ApiClient(
     private val baseUrl: String = BuildConfig.API_BASE_URL.trimEnd('/')
 ) {
@@ -37,10 +42,11 @@ class ApiClient(
         }
     }
 
-    fun nextCheckIn(token: String): JSONObject? {
+    fun nextCheckIn(token: String): NextCheckInResult {
         val req = Request.Builder()
             .url("$baseUrl/api/check-ins/next")
             .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
             .get()
             .build()
         client.newCall(req).execute().use { resp ->
@@ -49,7 +55,9 @@ class ApiClient(
                 throw IllegalStateException("Check-in fetch failed (${resp.code})")
             }
             val root = JSONObject(payload)
-            return if (root.isNull("prompt")) null else root.getJSONObject("prompt")
+            val prompt = if (root.isNull("prompt")) null else root.getJSONObject("prompt")
+            val remaining = root.optInt("remaining_today", prompt?.optInt("remaining_today", 0) ?: 0)
+            return NextCheckInResult(prompt = prompt, remainingToday = remaining)
         }
     }
 
@@ -70,6 +78,7 @@ class ApiClient(
         val req = Request.Builder()
             .url("$baseUrl/api/check-ins")
             .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
             .post(body)
             .build()
         client.newCall(req).execute().use { resp ->

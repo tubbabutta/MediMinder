@@ -51,9 +51,10 @@ const (
 )
 
 type CheckInPrompt struct {
-	MedicationID string `json:"medication_id"`
-	Name         string `json:"name"`
-	QuestionType string `json:"question_type"`
-	Prompt       string `json:"prompt"`
-	CurrentValue string `json:"current_value,omitempty"`
+	MedicationID   string `json:"medication_id"`
+	Name           string `json:"name"`
+	QuestionType   string `json:"question_type"`
+	Prompt         string `json:"prompt"`
+	CurrentValue   string `json:"current_value,omitempty"`
+	RemainingToday int    `json:"remaining_today,omitempty"`
 }
