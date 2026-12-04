@@ -1,0 +1,132 @@
+:root {
+  --bg: #f3efe6;
+  --bg-accent: #d9e4dc;
+  --ink: #1c2a24;
+  --muted: #4d5c55;
+  --brand: #0f5c4c;
+  --brand-deep: #0a3f35;
+  --line: #c5d0c8;
+  --danger: #8a2f2f;
+  --card: rgba(255, 255, 255, 0.72);
+  --shadow: 0 18px 40px rgba(28, 42, 36, 0.08);
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", serif;
+  --font-body: "Segoe UI", "Helvetica Neue", Helvetica, sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  font-family: var(--font-body);
+  color: var(--ink);
+  background:
+    radial-gradient(1200px 600px at 10% -10%, #e7f2ea 0%, transparent 55%),
+    radial-gradient(900px 500px at 100% 0%, #efe6d4 0%, transparent 50%),
+    var(--bg);
+  min-height: 100vh;
+}
+
+.top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.5rem;
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: blur(8px);
+  background: rgba(243, 239, 230, 0.8);
+}
+.brand {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  color: var(--brand);
+  text-decoration: none;
+  letter-spacing: 0.01em;
+}
+nav { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; }
+nav a { color: var(--ink); text-decoration: none; }
+nav a:hover { color: var(--brand); }
+form.inline { margin: 0; }
+
+.page { width: min(960px, calc(100% - 2rem)); margin: 2rem auto; }
+.page.narrow { width: min(560px, calc(100% - 2rem)); }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+
+h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.8rem, 3vw, 2.4rem);
+  margin: 0 0 0.5rem;
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 0.75rem;
+  color: var(--brand);
+  margin: 0 0 0.5rem;
+}
+.lede { color: var(--muted); max-width: 40rem; }
+
+label { display: block; margin: 0.9rem 0; font-weight: 600; }
+input[type="text"], input[type="email"], input[type="password"], input[type="date"], input:not([type]) {
+  display: block;
+  width: 100%;
+  margin-top: 0.35rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+  font: inherit;
+}
+label.check { font-weight: 500; display: flex; gap: 0.5rem; align-items: center; }
+label.check input { width: auto; margin: 0; }
+
+button, .btn {
+  display: inline-block;
+  border: 0;
+  border-radius: 999px;
+  padding: 0.7rem 1.1rem;
+  background: var(--brand);
+  color: #fff;
+  text-decoration: none;
+  font: inherit;
+  cursor: pointer;
+}
+button:hover, .btn:hover { background: var(--brand-deep); }
+.btn.secondary { background: transparent; color: var(--brand); border: 1px solid var(--brand); }
+.actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 1.25rem; }
+
+.meds { width: 100%; border-collapse: collapse; background: var(--card); box-shadow: var(--shadow); }
+.meds th, .meds td { text-align: left; padding: 0.75rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.meds th { font-size: 0.85rem; color: var(--muted); }
+
+.auth {
+  display: grid;
+  place-items: center;
+  padding: 2rem 1rem;
+}
+.auth-card {
+  width: min(420px, 100%);
+  padding: 2rem;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.error { color: var(--danger); }
+.notice {
+  padding: 1rem;
+  border-radius: 12px;
+  background: #e7f2ea;
+  border: 1px solid var(--line);
+  margin-bottom: 1rem;
+}
+.notice code { display: block; word-break: break-all; margin-top: 0.5rem; }
+.stats-plain { list-style: none; padding: 0; display: flex; gap: 1.5rem; flex-wrap: wrap; }
+.stats-plain strong { font-family: var(--font-display); font-size: 1.4rem; display: block; }
+
+@media (max-width: 700px) {
+  .meds, .meds thead, .meds tbody, .meds th, .meds td, .meds tr { display: block; }
+  .meds thead { display: none; }
+  .meds tr { padding: 0.75rem; border-bottom: 1px solid var(--line); }
+  .meds td { border: 0; padding: 0.2rem 0; }
+}

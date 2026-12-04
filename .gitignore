@@ -1,0 +1,35 @@
+# Secrets and local env
+.env
+*.pem
+*.key
+
+# Go
+/bin/
+/dist/
+*.exe
+*.test
+coverage.out
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# Android
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/*.iml
+android/.cxx/
+android/captures/
+
+# Node (if tooling added later)
+node_modules/
+
+# Generated PDF samples
+/tmp/
+*.pdf
+!docs/**/*.pdf

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Medications · MediMinder</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  <script src="https://unpkg.com/htmx.org@2.0.4" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48m+pYHxQgwDObykZzYyPnPQ9HdT7" crossorigin="anonymous"></script>
+</head>
+<body>
+  {{template "nav" .}}
+  <main class="page">
+    <div class="row">
+      <h1>Medications</h1>
+      <a class="btn" href="/medications/new">Add medication</a>
+    </div>
+    <p class="lede">Name, schedule, dose, refill/currency date, and plain-language purpose.</p>
+    <table class="meds">
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Dose</th>
+          <th>When</th>
+          <th>Refill</th>
+          <th>Purpose</th>
+          <th>Status</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {{range .Medications}}
+        <tr>
+          <td>{{.Name}}</td>
+          <td>{{.Dose}}</td>
+          <td>{{.Schedule}}</td>
+          <td>{{fmtDate .RefillDate}}</td>
+          <td>{{.Purpose}}</td>
+          <td>{{if .Active}}Active{{else}}Stopped{{end}}</td>
+          <td><a href="/medications/{{.ID}}/edit">Edit</a></td>
+        </tr>
+        {{else}}
+        <tr><td colspan="7">No medications yet. Add the first one to start bulk setup.</td></tr>
+        {{end}}
+      </tbody>
+    </table>
+  </main>
+</body>
+</html>

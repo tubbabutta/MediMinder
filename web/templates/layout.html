@@ -1,0 +1,16 @@
+{{define "nav"}}
+<header class="top">
+  <a class="brand" href="/">MediMinder</a>
+  {{if .User}}
+  <nav>
+    <a href="/medications">Medications</a>
+    <a href="/caregivers">Caregivers</a>
+    <a href="/export/pdf">Export PDF</a>
+    <form class="inline" method="post" action="/logout">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <button type="submit">Sign out</button>
+    </form>
+  </nav>
+  {{end}}
+</header>
+{{end}}

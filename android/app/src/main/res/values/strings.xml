@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MediMinder</string>
+    <string name="login_subtitle">Gentle check-ins for the medication list.</string>
+    <string name="email">Email</string>
+    <string name="password">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="check_in_title">Today\'s check-in</string>
+    <string name="answer_hint">Your answer</string>
+    <string name="save_answer">Save answer</string>
+    <string name="snooze">Snooze</string>
+    <string name="skip_for_now">Skip for now</string>
+    <string name="refresh">Refresh</string>
+</resources>

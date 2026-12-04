@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Caregivers · MediMinder</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body>
+  {{template "nav" .}}
+  <main class="page narrow">
+    <h1>Caregivers</h1>
+    <p class="lede">Invite secondary users with full edit access. No view-only tier in MVP.</p>
+    {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+    {{if .InviteToken}}
+    <div class="notice" role="status">
+      <p>Invite created for <strong>{{.InviteEmail}}</strong>.</p>
+      <p>Share this one-time link (email delivery comes later):</p>
+      <code>{{.InviteURL}}</code>
+    </div>
+    {{end}}
+    <form method="post" action="/caregivers/invite">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label>Caregiver email
+        <input type="email" name="email" required>
+      </label>
+      <button type="submit">Create invite</button>
+    </form>
+  </main>
+</body>
+</html>
