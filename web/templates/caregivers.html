@@ -10,21 +10,21 @@
   {{template "nav" .}}
   <main class="page narrow">
     <h1>Caregivers</h1>
-    <p class="lede">Invite secondary users with full edit access. No view-only tier in MVP.</p>
+    <p class="lede">Invite someone who can help edit the list. They will be able to change medicines, same as you.</p>
     {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
     {{if .InviteToken}}
     <div class="notice" role="status">
-      <p>Invite created for <strong>{{.InviteEmail}}</strong>.</p>
-      <p>Share this one-time link (email delivery comes later):</p>
+      <p>Invite ready for <strong>{{.InviteEmail}}</strong>.</p>
+      <p>Copy this link and send it yourself for now:</p>
       <code>{{.InviteURL}}</code>
     </div>
     {{end}}
     <form method="post" action="/caregivers/invite">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
-      <label>Caregiver email
+      <label>Their email
         <input type="email" name="email" required>
       </label>
-      <button type="submit">Create invite</button>
+      <button type="submit">Create invite link</button>
     </form>
   </main>
 </body>

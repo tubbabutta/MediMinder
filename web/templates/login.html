@@ -8,9 +8,8 @@
 </head>
 <body class="auth">
   <main class="auth-card">
-    <p class="eyebrow">MediMinder</p>
-    <h1>Sign in</h1>
-    <p class="lede">Keep the family medication list current for visits and caregivers.</p>
+    <h1 class="brand-hero">MediMinder</h1>
+    <p class="lede">So the list you hand the doctor matches what is in the cabinet.</p>
     {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
     <form method="post" action="/login">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">

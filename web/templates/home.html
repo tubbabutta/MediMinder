@@ -5,16 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Home · MediMinder</title>
   <link rel="stylesheet" href="/static/css/app.css">
-  <script src="https://unpkg.com/htmx.org@2.0.4" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48m+pYHxQgwDObykZzYyPnPQ9HdT7" crossorigin="anonymous"></script>
 </head>
 <body>
   {{template "nav" .}}
   <main class="page">
     <h1>Welcome{{if .User}}, {{.User.DisplayName}}{{end}}</h1>
-    <p class="lede">Bulk setup and caregiver edits live here. Gentle check-ins stay on the Pixel.</p>
+    <p class="lede">Edit the family list here. Day-to-day check-ins happen on the phone.</p>
     <ul class="stats-plain">
-      <li><strong>{{.MedicationCount}}</strong> active medications</li>
-      <li><strong>{{.TotalCount}}</strong> total on file</li>
+      <li><strong>{{.MedicationCount}}</strong> medicines on the list</li>
     </ul>
     <p class="actions">
       <a class="btn" href="/medications">Manage medications</a>

@@ -14,19 +14,19 @@
     <form method="post" action="{{if eq .Mode "edit"}}/medications/{{.Med.ID}}{{else}}/medications{{end}}">
       <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
       <label>Drug name
-        <input name="name" required value="{{.Med.Name}}">
+        <input name="name" required maxlength="200" value="{{.Med.Name}}">
       </label>
       <label>How much (dose)
-        <input name="dose" value="{{.Med.Dose}}" placeholder="e.g. 10 mg">
+        <input name="dose" maxlength="200" value="{{.Med.Dose}}" placeholder="e.g. 10 mg">
       </label>
-      <label>When taken (schedule)
-        <input name="schedule" value="{{.Med.Schedule}}" placeholder="e.g. every morning with food">
+      <label>When taken
+        <input name="schedule" maxlength="300" value="{{.Med.Schedule}}" placeholder="e.g. every morning with food">
       </label>
-      <label>Refill / currency date
+      <label>Last refill
         <input type="date" name="refill_date" value="{{fmtDate .Med.RefillDate}}">
       </label>
-      <label>Purpose (plain language)
-        <input name="purpose" value="{{.Med.Purpose}}" placeholder="e.g. blood pressure">
+      <label>Purpose
+        <input name="purpose" maxlength="500" value="{{.Med.Purpose}}" placeholder="e.g. blood pressure">
       </label>
       <label class="check">
         <input type="checkbox" name="active" value="true" {{if .Med.Active}}checked{{end}}>

@@ -269,6 +269,25 @@ func (s *Store) CreateInvite(ctx context.Context, householdID, email, tokenHash,
 	return err
 }
 
+// InvitePreview is the public-safe view of a pending invite.
+type InvitePreview struct {
+	Email       string
+	HouseholdID string
+	ExpiresAt   time.Time
+}
+
+func (s *Store) GetPendingInvite(ctx context.Context, tokenHash string) (*InvitePreview, error) {
+	var inv InvitePreview
+	err := s.Pool.QueryRow(ctx, `
+		SELECT email, household_id, expires_at FROM invites
+		WHERE token_hash = $1 AND accepted_at IS NULL AND expires_at > now()`, tokenHash).
+		Scan(&inv.Email, &inv.HouseholdID, &inv.ExpiresAt)
+	if err != nil {
+		return nil, err
+	}
+	return &inv, nil
+}
+
 func (s *Store) AcceptInvite(ctx context.Context, tokenHash, password, displayName string) (*models.User, error) {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
@@ -279,7 +298,8 @@ func (s *Store) AcceptInvite(ctx context.Context, tokenHash, password, displayNa
 	var inviteID, householdID, email string
 	err = tx.QueryRow(ctx, `
 		SELECT id, household_id, email FROM invites
-		WHERE token_hash = $1 AND accepted_at IS NULL AND expires_at > now()`, tokenHash).
+		WHERE token_hash = $1 AND accepted_at IS NULL AND expires_at > now()
+		FOR UPDATE`, tokenHash).
 		Scan(&inviteID, &householdID, &email)
 	if err != nil {
 		return nil, err
@@ -303,7 +323,7 @@ func (s *Store) AcceptInvite(ctx context.Context, tokenHash, password, displayNa
 	}
 	u.Role = models.Role(role)
 
-	if _, err := tx.Exec(ctx, `UPDATE invites SET accepted_at = now() WHERE id = $1`, inviteID); err != nil {
+	if _, err := tx.Exec(ctx, `UPDATE invites SET accepted_at = now() WHERE id = $1 AND accepted_at IS NULL`, inviteID); err != nil {
 		return nil, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -374,6 +394,9 @@ func (s *Store) NextCheckInPrompt(ctx context.Context, householdID string) (*mod
 	}, nil
 }
 
+// ErrDailyCheckInCap is returned when answered/skipped submissions exceed the daily soft cap.
+var ErrDailyCheckInCap = fmt.Errorf("daily check-in cap reached")
+
 func (s *Store) RecordCheckIn(ctx context.Context, householdID, userID, medicationID, questionType, response, status string) error {
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
@@ -386,6 +409,23 @@ func (s *Store) RecordCheckIn(ctx context.Context, householdID, userID, medicati
 		SELECT id FROM medications WHERE id = $1 AND household_id = $2`, medicationID, householdID).Scan(&medID)
 	if err != nil {
 		return err
+	}
+
+	if checkin.ConsumesDailySlot(status) {
+		var used int
+		err = tx.QueryRow(ctx, `
+			SELECT COUNT(*)::int
+			FROM check_ins ci
+			JOIN medications m ON m.id = ci.medication_id
+			WHERE m.household_id = $1
+			  AND ci.status IN ('answered', 'skipped')
+			  AND ci.created_at >= date_trunc('day', now() AT TIME ZONE 'UTC')`, householdID).Scan(&used)
+		if err != nil {
+			return err
+		}
+		if checkin.RemainingToday(used) == 0 {
+			return ErrDailyCheckInCap
+		}
 	}
 
 	_, err = tx.Exec(ctx, `

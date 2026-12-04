@@ -1,13 +1,13 @@
 # MediMinder
 
-Keep a trusted family medication list current with gentle patient check-ins, caregiver edit access, and clinician-ready PDF export.
+Keep a trusted family medication list current with patient check-ins, caregiver edit access, and clinician-ready PDF export.
 
 This repository is an MVP scaffold:
 
-- **Go API** with session auth, CSRF on cookie form posts, and parameterized Postgres queries
-- **HTMX web UI** for bulk setup, caregiver invites, medication edit, and PDF export
-- **Kotlin Android app** (Pixel-oriented) for 1–2 daily single-question check-ins with snooze/skip
-- **Docker Compose** for local Postgres + API
+- **Go API** with session auth, CSRF on cookie form posts, login/invite rate limits, and parameterized Postgres queries
+- **Web UI** for bulk setup, caregiver invites (accept link), medication edit, and PDF export
+- **Kotlin Android app** (Pixel-oriented) for 1–2 daily single-question check-ins with snooze/skip, plus on-device label OCR
+- **Docker Compose** for local Postgres + API (Postgres is not published to the host by default)
 
 ## Quick start (local)
 
@@ -27,12 +27,12 @@ Open http://localhost:8080 and sign in with the bootstrap credentials from `.env
 
 ### 3. Or run API on the host
 
-Requires a running Postgres matching `DATABASE_URL`.
+Requires a running Postgres matching `DATABASE_URL`. Compose does not publish `5432` by default; temporarily add `ports: ["5432:5432"]` under `db` for host access, or run the API inside Compose.
 
 ```bash
 cp .env.example .env
-# start Postgres (Compose db only):
 docker compose up -d db
+# if DATABASE_URL points at localhost, publish 5432 first
 go run ./cmd/server
 ```
 
@@ -42,16 +42,16 @@ go run ./cmd/server
 | --- | --- | --- |
 | API entrypoint | `cmd/server` | Graceful shutdown, migrations on boot |
 | Domain/DB | `internal/db`, `migrations` | Households, users, meds, invites, check-ins |
-| Auth / CSRF | `internal/auth`, `internal/csrf`, `internal/middleware` | bcrypt passwords, hashed session tokens, CSRF on forms |
-| Web UI | `web/templates`, `web/static` | Login, med list/form, caregivers, PDF link |
-| PDF export | `internal/pdf` | Drug name + refill/currency (+ purpose) |
-| Android | `android/` | Login, gentle notifications, single-question check-in UI |
+| Auth / CSRF | `internal/auth`, `internal/csrf`, `internal/middleware` | bcrypt, hashed sessions, CSRF age check, rate limits |
+| Web UI | `web/templates`, `web/static` | Login, med list search/filter, caregivers, invite accept, PDF |
+| PDF export | `internal/pdf` | Drug name + refill or last checked (+ purpose) |
+| Android | `android/` | Login, notifications, check-in, encrypted session, label import |
 | Check-in helpers | `internal/checkin` | Daily cap (2), question rotation, snooze/skip delays |
 
 ## Roles
 
 - **Primary** patient: day-to-day check-ins; can also use web
-- **Secondary** caregivers: full edit (invite flow stub returns a one-time link)
+- **Caregivers**: full edit after accepting a one-time invite link (`/invite/{token}`)
 
 ## Android daily check-ins
 
@@ -59,65 +59,58 @@ Patient flow on Pixel / emulator:
 
 - After sign-in, the app schedules **two soft local reminders** (about 10:00 and 16:00 device time).
 - Each notification opens **one** question: still taking / when / how much for a single medication.
-- **Remind me later** (snooze) and **Skip for now** are always available; there is no hard block.
-- The API rotates medications on a **~monthly** cadence after an answer, and advances question types so the same field is not re-asked next.
-- Soft daily cap: at most **two** answered/skipped prompts per UTC day (snoozes do not burn the allowance).
+- **Remind me later** (snooze) and **Skip for now** are always available.
+- When caught up, the screen offers **Add a medicine from a bottle** (label scan) and **Sign out**.
+- The API rotates medications on a **~monthly** cadence after an answer.
+- Soft daily cap: at most **two** answered/skipped prompts per UTC day (enforced on submit; snoozes do not burn the allowance).
 
 ## Prescription label camera import
 
-Android can import a medication from a **photo of the Rx label**:
-
-1. From the check-in screen, tap **Scan prescription label**.
-2. **Take photo** (system camera) or **Choose from gallery**.
-3. **ML Kit Text Recognition** runs on-device; fields (name, dose, schedule, purpose, refill date) are extracted locally.
-4. If the on-device parse is weak, the app may call optional **`POST /api/medications/parse-assist`** with OCR text only (no image upload). This still does **not** save anything.
-5. Review and edit on the **Confirm details** screen.
-6. Tap **Create medication** or **Update medication** (when the name matches an existing med). Nothing is written until this confirm step.
+1. When check-in is caught up, tap **Add a medicine from a bottle** (or open the scan flow from that secondary entry).
+2. **Take photo** or **Choose from gallery**.
+3. **ML Kit Text Recognition** runs on-device; fields are extracted locally.
+4. If the on-device parse is weak, the app may call optional **`POST /api/medications/parse-assist`** with OCR text only (no image upload; not stored). This still does **not** save anything.
+5. Review and edit on **Confirm details** (date picker for last refill; OCR text hidden unless you ask).
+6. Tap **Save**. The screen states whether this will add a new medicine or update an existing one. Nothing is written until Save.
 
 ### Run on emulator
 
-1. Start the API: `docker compose up --build` (or `go run ./cmd/server` with Postgres).
-2. Add at least one medication in the web UI (http://localhost:8080) if you want check-ins; label import can also create the first med.
-3. Open `android/` in Android Studio, run on an API 29+ emulator.
-4. Default API base URL is `http://10.0.2.2:8080` (host loopback from the emulator).
-5. Sign in with bootstrap credentials from `.env` / `.env.example`.
-6. Allow notifications when prompted.
-7. Answer with **Yes/No** or the text field; try **Remind me later** and **Skip for now**.
-8. Debug builds show **Send test reminder** to post a notification immediately without waiting for 10:00/16:00.
-9. Label import on emulator: use the emulator camera (VirtualScene / webcam) or **Choose from gallery** after `adb push`ing a sample label image, then confirm fields before save.
+1. Start the API: `docker compose up --build`.
+2. Open `android/` in Android Studio, run a **debug** build on an API 29+ emulator (`http://10.0.2.2:8080`).
+3. Sign in with bootstrap credentials; allow notifications when prompted.
+4. Release builds require HTTPS and disallow cleartext.
 
 ### Run on a Pixel (USB)
 
-1. Enable USB debugging; connect the Pixel.
-2. Forward the host API port: `adb reverse tcp:8080 tcp:8080`
-3. In `android/app/build.gradle.kts`, set `API_BASE_URL` to `"http://127.0.0.1:8080"`, sync, and run on the device.
-4. Sign in, allow notifications, use **Send test reminder** (debug) or wait for the scheduled slots.
-5. Label import: tap **Scan prescription label**, photograph a real bottle/label in good light, edit the confirm screen, then create or update. Verify the med appears in the web list / PDF export.
+1. `adb reverse tcp:8080 tcp:8080`
+2. In a debug build, set `API_BASE_URL` to `"http://127.0.0.1:8080"` if needed, sync, and run.
+3. Sign out revokes the server session and clears the encrypted local token.
 
 ### API tests (host)
 
 ```bash
-go test ./internal/checkin/... ./internal/labelparse/...
+go test ./internal/checkin/... ./internal/labelparse/... ./internal/csrf/... ./internal/config/... ./internal/validate/... ./internal/ratelimit/...
 ```
 
-## Security basics in this skeleton
+## Security basics
 
-- Passwords hashed with bcrypt
-- Session tokens stored only as SHA-256 hashes
-- CSRF validation on browser form mutating requests
-- Parameterized SQL via pgx (`$1`, `$2`, …)
-- Security headers (CSP, frame deny, nosniff)
-- Secrets loaded from `.env` (never committed)
+- Passwords hashed with bcrypt; login rate-limited
+- Session tokens stored only as SHA-256 hashes; Android uses EncryptedSharedPreferences + `POST /api/logout`
+- CSRF validation with HMAC + 12h age check on browser form posts
+- Parameterized SQL via pgx; medication field length bounds
+- Parse-assist may receive health text; bodies are not logged; nothing persists until confirm-save
+- Weak secrets / bootstrap passwords / `COOKIE_SECURE=false` rejected outside development
+- See `docs/security.md`
 
 ## API sketch (Android)
 
 - `POST /api/login` → `{ token }`
+- `POST /api/logout` (Bearer) → revokes session
 - `GET /api/check-ins/next` (Bearer) → `{ prompt, remaining_today }` (`prompt` may be `null`)
-- `POST /api/check-ins` (Bearer) → body `{ medication_id, question_type, response, status }` where `status` is `answered` / `snoozed` / `skipped`
+- `POST /api/check-ins` (Bearer) → `{ medication_id, question_type, response, status }`
 - `GET /api/medications` (Bearer)
-- `POST /api/medications` (Bearer) → create from confirmed label fields `{ name, dose, schedule, purpose, refill_date, active }`
-- `PUT /api/medications/{id}` (Bearer) → update after confirm
-- `POST /api/medications/parse-assist` (Bearer) → optional OCR-text assist `{ raw_text }` → parsed fields (never saves)
+- `POST /api/medications` / `PUT /api/medications/{id}` (Bearer) after confirm
+- `POST /api/medications/parse-assist` (Bearer) → OCR-text assist only (never saves)
 
 ## Requirements source
 

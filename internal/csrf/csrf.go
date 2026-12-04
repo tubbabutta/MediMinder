@@ -14,6 +14,8 @@ const (
 	CookieName = "mm_csrf"
 	FormField  = "csrf_token"
 	HeaderName = "X-CSRF-Token"
+	// MaxAge is how long a CSRF token remains valid after issuance.
+	MaxAge = 12 * time.Hour
 )
 
 type Protector struct {
@@ -42,7 +44,7 @@ func (p *Protector) Issue(w http.ResponseWriter) string {
 		HttpOnly: false, // readable by same-origin JS if needed; forms use hidden field
 		Secure:   p.Secure,
 		SameSite: http.SameSiteLaxMode,
-		MaxAge:   int((12 * time.Hour).Seconds()),
+		MaxAge:   int(MaxAge.Seconds()),
 	})
 	return token
 }
@@ -71,7 +73,38 @@ func (p *Protector) validToken(token string) bool {
 	mac := hmac.New(sha256.New, p.Secret)
 	mac.Write([]byte(payload))
 	expected := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
-	return subtleConstantTimeEq(expected, parts[2])
+	if !subtleConstantTimeEq(expected, parts[2]) {
+		return false
+	}
+	ts, ok := parseUnix(parts[1])
+	if !ok {
+		return false
+	}
+	age := time.Now().UTC().Unix() - ts
+	if age < 0 {
+		age = -age
+		// Allow a small clock skew window.
+		if age > 60 {
+			return false
+		}
+		return true
+	}
+	return age <= int64(MaxAge.Seconds())
+}
+
+func parseUnix(s string) (int64, bool) {
+	if s == "" {
+		return 0, false
+	}
+	var n int64
+	for i := 0; i < len(s); i++ {
+		c := s[i]
+		if c < '0' || c > '9' {
+			return 0, false
+		}
+		n = n*10 + int64(c-'0')
+	}
+	return n, true
 }
 
 func subtleConstantTimeEq(a, b string) bool {

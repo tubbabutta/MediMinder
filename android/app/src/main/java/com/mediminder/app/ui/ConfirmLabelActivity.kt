@@ -1,5 +1,6 @@
 package com.mediminder.app.ui
 
+import android.app.DatePickerDialog
 import android.content.Intent
 import android.os.Bundle
 import android.view.View
@@ -14,17 +15,20 @@ import com.mediminder.app.network.MedicationDto
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Calendar
 import java.util.Locale
 
 /**
  * Editable confirmation of OCR-parsed label fields.
- * Saves only when the user taps create/update; never auto-saves.
+ * Saves only when the user taps Save; never auto-saves.
  */
 class ConfirmLabelActivity : AppCompatActivity() {
     private lateinit var binding: ActivityConfirmLabelBinding
     private val api = ApiClient()
     private lateinit var session: SessionStore
     private var matched: MedicationDto? = null
+    private var rawText: String = ""
+    private var showingRaw = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,19 +46,19 @@ class ConfirmLabelActivity : AppCompatActivity() {
         binding.scheduleInput.setText(intent.getStringExtra(EXTRA_SCHEDULE).orEmpty())
         binding.purposeInput.setText(intent.getStringExtra(EXTRA_PURPOSE).orEmpty())
         binding.refillInput.setText(intent.getStringExtra(EXTRA_REFILL).orEmpty())
-        val raw = intent.getStringExtra(EXTRA_RAW).orEmpty()
-        if (raw.isNotBlank()) {
-            binding.rawTextPreview.text = getString(R.string.label_raw_preview, raw.take(400))
-        } else {
-            binding.rawTextPreview.visibility = View.GONE
+        rawText = intent.getStringExtra(EXTRA_RAW).orEmpty()
+        if (rawText.isNotBlank()) {
+            binding.toggleRawButton.visibility = View.VISIBLE
+            binding.rawTextPreview.text = getString(R.string.label_raw_preview, rawText.take(400))
+            binding.toggleRawButton.setOnClickListener { toggleRaw() }
         }
 
+        binding.refillInput.setOnClickListener { showDatePicker() }
         binding.saveButton.setOnClickListener { saveConfirmed() }
         binding.retakeButton.setOnClickListener {
             startActivity(Intent(this, LabelScanActivity::class.java))
             finish()
         }
-        binding.cancelButton.setOnClickListener { finish() }
 
         binding.nameInput.setOnFocusChangeListener { _, hasFocus ->
             if (!hasFocus) refreshMatch()
@@ -62,13 +66,41 @@ class ConfirmLabelActivity : AppCompatActivity() {
         refreshMatch()
     }
 
+    private fun toggleRaw() {
+        showingRaw = !showingRaw
+        binding.rawTextPreview.visibility = if (showingRaw) View.VISIBLE else View.GONE
+        binding.toggleRawButton.setText(
+            if (showingRaw) R.string.label_hide_ocr else R.string.label_show_ocr
+        )
+    }
+
+    private fun showDatePicker() {
+        val cal = Calendar.getInstance()
+        val current = binding.refillInput.text?.toString().orEmpty()
+        if (current.matches(Regex("""\d{4}-\d{2}-\d{2}"""))) {
+            val parts = current.split("-")
+            cal.set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt())
+        }
+        DatePickerDialog(
+            this,
+            { _, year, month, day ->
+                binding.refillInput.setText(
+                    String.format(Locale.US, "%04d-%02d-%02d", year, month + 1, day)
+                )
+            },
+            cal.get(Calendar.YEAR),
+            cal.get(Calendar.MONTH),
+            cal.get(Calendar.DAY_OF_MONTH)
+        ).show()
+    }
+
     private fun refreshMatch() {
         val token = session.token ?: return
         val typed = binding.nameInput.text?.toString().orEmpty().trim()
         if (typed.length < 3) {
             matched = null
-            binding.matchHint.visibility = View.GONE
-            binding.saveButton.setText(R.string.label_save_create)
+            binding.matchHint.visibility = View.VISIBLE
+            binding.matchHint.text = getString(R.string.label_will_create)
             return
         }
         lifecycleScope.launch {
@@ -78,10 +110,9 @@ class ConfirmLabelActivity : AppCompatActivity() {
                     it.name.equals(typed, ignoreCase = true) ||
                         normalize(it.name) == normalize(typed)
                 }
+                binding.matchHint.visibility = View.VISIBLE
                 if (matched != null) {
-                    binding.matchHint.visibility = View.VISIBLE
-                    binding.matchHint.text = getString(R.string.label_match_existing, matched!!.name)
-                    binding.saveButton.setText(R.string.label_save_update)
+                    binding.matchHint.text = getString(R.string.label_will_update, matched!!.name)
                     if (binding.doseInput.text.isNullOrBlank()) {
                         binding.doseInput.setText(matched!!.dose)
                     }
@@ -92,13 +123,12 @@ class ConfirmLabelActivity : AppCompatActivity() {
                         binding.purposeInput.setText(matched!!.purpose)
                     }
                 } else {
-                    binding.matchHint.visibility = View.GONE
-                    binding.saveButton.setText(R.string.label_save_create)
+                    binding.matchHint.text = getString(R.string.label_will_create)
                 }
             } catch (_: Exception) {
-                // Matching is optional; create still works.
                 matched = null
-                binding.saveButton.setText(R.string.label_save_create)
+                binding.matchHint.visibility = View.VISIBLE
+                binding.matchHint.text = getString(R.string.label_will_create)
             }
         }
     }

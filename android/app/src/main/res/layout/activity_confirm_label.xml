@@ -14,15 +14,6 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/app_name"
-            android:textColor="#0F5C4C"
-            android:textSize="20sp"
-            android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
             android:text="@string/label_confirm_title"
             android:textSize="28sp"
             android:textStyle="bold" />
@@ -56,6 +47,7 @@
                 android:layout_height="wrap_content"
                 android:hint="@string/label_field_name"
                 android:inputType="textCapWords"
+                android:maxLength="200"
                 android:minHeight="56dp" />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -71,6 +63,7 @@
                 android:layout_height="wrap_content"
                 android:hint="@string/label_field_dose"
                 android:inputType="text"
+                android:maxLength="200"
                 android:minHeight="56dp" />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -86,6 +79,7 @@
                 android:layout_height="wrap_content"
                 android:hint="@string/label_field_schedule"
                 android:inputType="text"
+                android:maxLength="300"
                 android:minHeight="56dp" />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -101,6 +95,7 @@
                 android:layout_height="wrap_content"
                 android:hint="@string/label_field_purpose"
                 android:inputType="text"
+                android:maxLength="500"
                 android:minHeight="56dp" />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -108,31 +103,46 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            app:boxStrokeWidth="2dp">
+            app:boxStrokeWidth="2dp"
+            app:endIconMode="custom"
+            app:endIconDrawable="@android:drawable/ic_menu_my_calendar"
+            app:endIconContentDescription="@string/label_pick_date">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/refillInput"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:hint="@string/label_field_refill"
-                android:inputType="date"
+                android:focusable="false"
+                android:clickable="true"
+                android:inputType="none"
                 android:minHeight="56dp" />
         </com.google.android.material.textfield.TextInputLayout>
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/toggleRawButton"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/label_show_ocr"
+            android:visibility="gone" />
 
         <TextView
             android:id="@+id/rawTextPreview"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
+            android:layout_marginTop="4dp"
             android:textColor="#555555"
-            android:textSize="13sp" />
+            android:textSize="13sp"
+            android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/saveButton"
             android:layout_width="match_parent"
             android:layout_height="64dp"
             android:layout_marginTop="20dp"
-            android:text="@string/label_save_create"
+            android:text="@string/label_save"
             android:textSize="18sp" />
 
         <com.google.android.material.button.MaterialButton
@@ -142,12 +152,5 @@
             android:layout_height="56dp"
             android:layout_marginTop="8dp"
             android:text="@string/label_retake" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/cancelButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/label_cancel" />
     </LinearLayout>
 </ScrollView>

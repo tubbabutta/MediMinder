@@ -29,7 +29,7 @@ func ClinicianExport(patientName string, meds []models.Medication) ([]byte, erro
 	doc.CellFormat(55, 7, "Medication", "1", 0, "L", false, 0, "")
 	doc.CellFormat(35, 7, "Dose", "1", 0, "L", false, 0, "")
 	doc.CellFormat(40, 7, "Schedule", "1", 0, "L", false, 0, "")
-	doc.CellFormat(30, 7, "Refill / currency", "1", 0, "L", false, 0, "")
+	doc.CellFormat(30, 7, "Refill or last checked", "1", 0, "L", false, 0, "")
 	doc.CellFormat(30, 7, "Purpose", "1", 1, "L", false, 0, "")
 
 	doc.SetFont("Helvetica", "", 9)
@@ -37,16 +37,16 @@ func ClinicianExport(patientName string, meds []models.Medication) ([]byte, erro
 		if !m.Active {
 			continue
 		}
-		currency := "unconfirmed"
+		checked := "not checked yet"
 		if m.RefillDate != nil {
-			currency = m.RefillDate.Format("2006-01-02")
+			checked = m.RefillDate.Format("2006-01-02")
 		} else if m.LastConfirmedAt != nil {
-			currency = "confirmed " + m.LastConfirmedAt.Format("2006-01-02")
+			checked = "checked " + m.LastConfirmedAt.Format("2006-01-02")
 		}
 		doc.CellFormat(55, 7, truncate(m.Name, 32), "1", 0, "L", false, 0, "")
 		doc.CellFormat(35, 7, truncate(m.Dose, 20), "1", 0, "L", false, 0, "")
 		doc.CellFormat(40, 7, truncate(m.Schedule, 24), "1", 0, "L", false, 0, "")
-		doc.CellFormat(30, 7, truncate(currency, 18), "1", 0, "L", false, 0, "")
+		doc.CellFormat(30, 7, truncate(checked, 18), "1", 0, "L", false, 0, "")
 		doc.CellFormat(30, 7, truncate(m.Purpose, 18), "1", 1, "L", false, 0, "")
 	}
 

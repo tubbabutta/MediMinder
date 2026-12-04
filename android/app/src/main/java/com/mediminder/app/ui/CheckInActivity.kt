@@ -22,8 +22,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
- * Patient Pixel check-in: one gentle single-question prompt at a time.
- * Supports answer, snooze, and skip. Monthly rotation is enforced server-side.
+ * Patient check-in: one single-question prompt at a time.
+ * Label scan is offered only when caught up so this screen stays one job.
  */
 class CheckInActivity : AppCompatActivity() {
     private lateinit var binding: ActivityCheckInBinding
@@ -62,6 +62,7 @@ class CheckInActivity : AppCompatActivity() {
         binding.scanLabelButton.setOnClickListener {
             startActivity(android.content.Intent(this, LabelScanActivity::class.java))
         }
+        binding.signOutButton.setOnClickListener { signOut() }
 
         if (BuildConfig.DEBUG) {
             binding.testReminderButton.visibility = View.VISIBLE
@@ -110,17 +111,21 @@ class CheckInActivity : AppCompatActivity() {
             binding.yesNoRow.visibility = View.GONE
             binding.answerLayout.visibility = View.GONE
             binding.submitButton.visibility = View.GONE
-            binding.snoozeButton.isEnabled = false
-            binding.skipButton.isEnabled = false
+            binding.snoozeButton.visibility = View.GONE
+            binding.skipButton.visibility = View.GONE
+            binding.caughtUpActions.visibility = View.VISIBLE
             return
         }
 
+        binding.caughtUpActions.visibility = View.GONE
+        binding.snoozeButton.visibility = View.VISIBLE
+        binding.skipButton.visibility = View.VISIBLE
         binding.snoozeButton.isEnabled = true
         binding.skipButton.isEnabled = true
         binding.promptText.text = next.getString("prompt")
         val left = next.optInt("remaining_today", remainingToday)
         remainingToday = left
-        binding.statusText.text = getString(R.string.remaining_today, left.coerceAtLeast(1))
+        binding.statusText.text = getString(R.string.one_question_now)
 
         val questionType = next.optString("question_type")
         if (questionType == "still_taking") {
@@ -166,7 +171,7 @@ class CheckInActivity : AppCompatActivity() {
                     "skipped" -> getString(R.string.saved_skip)
                     else -> getString(R.string.saved_answer)
                 }
-                Toast.makeText(this@CheckInActivity, message, Toast.LENGTH_SHORT).show()
+                binding.statusText.text = message
                 loadPrompt()
             } catch (e: Exception) {
                 Toast.makeText(
@@ -174,6 +179,23 @@ class CheckInActivity : AppCompatActivity() {
                     e.message ?: getString(R.string.error_save_check_in),
                     Toast.LENGTH_LONG
                 ).show()
+            }
+        }
+    }
+
+    private fun signOut() {
+        val token = session.token
+        lifecycleScope.launch {
+            try {
+                if (!token.isNullOrBlank()) {
+                    withContext(Dispatchers.IO) { api.logout(token) }
+                }
+            } catch (_: Exception) {
+                // Always clear local session even if revoke fails.
+            } finally {
+                session.clear()
+                startActivity(android.content.Intent(this@CheckInActivity, LoginActivity::class.java))
+                finish()
             }
         }
     }

@@ -5,23 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Medications · MediMinder</title>
   <link rel="stylesheet" href="/static/css/app.css">
-  <script src="https://unpkg.com/htmx.org@2.0.4" integrity="sha384-HGfztofotfshcF7+8n44JQL2oJmowVChPTg48m+pYHxQgwDObykZzYyPnPQ9HdT7" crossorigin="anonymous"></script>
 </head>
 <body>
   {{template "nav" .}}
   <main class="page">
-    <div class="row">
-      <h1>Medications</h1>
-      <a class="btn" href="/medications/new">Add medication</a>
+    <div class="row meds-toolbar sticky-add">
+      <div>
+        <h1>Medications</h1>
+        <p class="lede">Everything a clinician usually asks for, in one place.</p>
+      </div>
+      <a class="btn sticky-add-btn" href="/medications/new">Add medication</a>
     </div>
-    <p class="lede">Name, schedule, dose, refill/currency date, and plain-language purpose.</p>
-    <table class="meds">
+    {{if .Flash}}<p class="notice" role="status">{{.Flash}}</p>{{end}}
+    <div class="meds-filters" role="search">
+      <label class="filter-label">Search
+        <input type="search" id="med-search" placeholder="Search by name, dose, or purpose" autocomplete="off">
+      </label>
+      <label class="filter-label">Show
+        <select id="med-filter">
+          <option value="active" selected>Active</option>
+          <option value="all">All</option>
+          <option value="stopped">Stopped</option>
+        </select>
+      </label>
+    </div>
+    <table class="meds" id="meds-table">
       <thead>
         <tr>
           <th>Name</th>
           <th>Dose</th>
           <th>When</th>
-          <th>Refill</th>
+          <th>Last refill</th>
           <th>Purpose</th>
           <th>Status</th>
           <th></th>
@@ -29,7 +43,7 @@
       </thead>
       <tbody>
         {{range .Medications}}
-        <tr>
+        <tr data-name="{{.Name}}" data-dose="{{.Dose}}" data-purpose="{{.Purpose}}" data-active="{{if .Active}}1{{else}}0{{end}}">
           <td>{{.Name}}</td>
           <td>{{.Dose}}</td>
           <td>{{.Schedule}}</td>
@@ -39,10 +53,12 @@
           <td><a href="/medications/{{.ID}}/edit">Edit</a></td>
         </tr>
         {{else}}
-        <tr><td colspan="7">No medications yet. Add the first one to start bulk setup.</td></tr>
+        <tr class="empty-row"><td colspan="7">No medications yet. Add the first one to start the list.</td></tr>
         {{end}}
       </tbody>
     </table>
+    <p id="meds-empty" class="lede" hidden>No medicines match this search.</p>
   </main>
+  <script src="/static/js/medications.js" defer></script>
 </body>
 </html>

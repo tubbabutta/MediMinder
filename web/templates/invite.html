@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Join household · MediMinder</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body class="auth">
+  <main class="auth-card">
+    <h1 class="brand-hero">MediMinder</h1>
+    <p class="lede">Join this household so you can help keep the medication list current.</p>
+    {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+    {{if .InviteEmail}}
+    <form method="post" action="/invite/{{.Token}}">
+      <input type="hidden" name="csrf_token" value="{{.CSRFToken}}">
+      <label>Email
+        <input type="email" name="email" value="{{.InviteEmail}}" readonly>
+      </label>
+      <label>Your name
+        <input type="text" name="display_name" required maxlength="100" autocomplete="name">
+      </label>
+      <label>Choose a password
+        <input type="password" name="password" required minlength="12" autocomplete="new-password">
+      </label>
+      <label>Confirm password
+        <input type="password" name="password_confirm" required minlength="12" autocomplete="new-password">
+      </label>
+      <button type="submit">Join and sign in</button>
+    </form>
+    {{end}}
+  </main>
+</body>
+</html>

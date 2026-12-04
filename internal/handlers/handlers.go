@@ -5,10 +5,13 @@ import (
 	"errors"
 	"html/template"
 	"log"
+	"net"
 	"net/http"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -21,14 +24,18 @@ import (
 	"github.com/tubbabutta/MediMinder/internal/middleware"
 	"github.com/tubbabutta/MediMinder/internal/models"
 	"github.com/tubbabutta/MediMinder/internal/pdf"
+	"github.com/tubbabutta/MediMinder/internal/ratelimit"
+	"github.com/tubbabutta/MediMinder/internal/validate"
 )
 
 type Server struct {
-	Cfg      config.Config
-	Store    *db.Store
-	CSRF     *csrf.Protector
-	Templates *template.Template
-	SameSite http.SameSite
+	Cfg         config.Config
+	Store       *db.Store
+	CSRF        *csrf.Protector
+	Templates   *template.Template
+	SameSite    http.SameSite
+	LoginLimit  *ratelimit.Limiter
+	InviteLimit *ratelimit.Limiter
 }
 
 func New(cfg config.Config, store *db.Store, csrfP *csrf.Protector) (*Server, error) {
@@ -44,11 +51,13 @@ func New(cfg config.Config, store *db.Store, csrfP *csrf.Protector) (*Server, er
 		return nil, err
 	}
 	return &Server{
-		Cfg:       cfg,
-		Store:     store,
-		CSRF:      csrfP,
-		Templates: tpl,
-		SameSite:  auth.SameSiteFromString(cfg.CookieSameSite),
+		Cfg:         cfg,
+		Store:       store,
+		CSRF:        csrfP,
+		Templates:   tpl,
+		SameSite:    auth.SameSiteFromString(cfg.CookieSameSite),
+		LoginLimit:  ratelimit.New(10, 15*time.Minute),
+		InviteLimit: ratelimit.New(8, 15*time.Minute),
 	}, nil
 }
 
@@ -65,6 +74,8 @@ func (s *Server) Routes() http.Handler {
 	mux.HandleFunc("GET /login", s.getLogin)
 	mux.HandleFunc("POST /login", s.postLogin)
 	mux.HandleFunc("POST /logout", s.postLogout)
+	mux.HandleFunc("GET /invite/{token}", s.getInviteAccept)
+	mux.HandleFunc("POST /invite/{token}", s.postInviteAccept)
 
 	mux.Handle("GET /{$}", middleware.RequireUser(http.HandlerFunc(s.getHome)))
 	mux.Handle("GET /medications", middleware.RequireUser(http.HandlerFunc(s.getMedications)))
@@ -78,6 +89,7 @@ func (s *Server) Routes() http.Handler {
 
 	// Android / API
 	mux.HandleFunc("POST /api/login", s.apiLogin)
+	mux.Handle("POST /api/logout", middleware.RequireUser(http.HandlerFunc(s.apiLogout)))
 	mux.Handle("GET /api/check-ins/next", middleware.RequireUser(http.HandlerFunc(s.apiNextCheckIn)))
 	mux.Handle("POST /api/check-ins", middleware.RequireUser(http.HandlerFunc(s.apiSubmitCheckIn)))
 	mux.Handle("GET /api/medications", middleware.RequireUser(http.HandlerFunc(s.apiListMedications)))
@@ -101,12 +113,22 @@ func (s *Server) render(w http.ResponseWriter, r *http.Request, name string, dat
 	}
 	data["CSRFToken"] = s.CSRF.Issue(w)
 	data["User"] = middleware.UserFrom(r.Context())
-	data["Flash"] = ""
+	if _, ok := data["Flash"]; !ok {
+		data["Flash"] = ""
+	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if err := s.Templates.ExecuteTemplate(w, name, data); err != nil {
 		log.Printf("template %s: %v", name, err)
 		http.Error(w, "template error", http.StatusInternalServerError)
 	}
+}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		return r.RemoteAddr
+	}
+	return host
 }
 
 func (s *Server) getLogin(w http.ResponseWriter, r *http.Request) {
@@ -118,8 +140,13 @@ func (s *Server) getLogin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) postLogin(w http.ResponseWriter, r *http.Request) {
-	email := strings.TrimSpace(r.FormValue("email"))
+	email := strings.TrimSpace(strings.ToLower(r.FormValue("email")))
 	password := r.FormValue("password")
+	key := clientIP(r) + "|" + email
+	if !s.LoginLimit.Allow(key) {
+		s.render(w, r, "login.html", pageData{"Error": "Too many sign-in attempts. Try again in a few minutes."})
+		return
+	}
 	u, err := s.Store.UserByEmail(r.Context(), email)
 	if err != nil || !auth.CheckPassword(u.PasswordHash, password) {
 		s.render(w, r, "login.html", pageData{"Error": "Invalid email or password"})
@@ -179,7 +206,11 @@ func (s *Server) getMedications(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "db error", http.StatusInternalServerError)
 		return
 	}
-	s.render(w, r, "medications.html", pageData{"Medications": meds})
+	flash := ""
+	if saved := strings.TrimSpace(r.URL.Query().Get("saved")); saved != "" {
+		flash = "Saved " + saved + "."
+	}
+	s.render(w, r, "medications.html", pageData{"Medications": meds, "Flash": flash})
 }
 
 func (s *Server) getMedicationNew(w http.ResponseWriter, r *http.Request) {
@@ -198,7 +229,7 @@ func (s *Server) postMedicationCreate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "save failed", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/medications", http.StatusSeeOther)
+	http.Redirect(w, r, "/medications?saved="+url.QueryEscape(m.Name), http.StatusSeeOther)
 }
 
 func (s *Server) getMedicationEdit(w http.ResponseWriter, r *http.Request) {
@@ -227,23 +258,28 @@ func (s *Server) postMedicationUpdate(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "save failed", http.StatusInternalServerError)
 		return
 	}
-	http.Redirect(w, r, "/medications", http.StatusSeeOther)
+	http.Redirect(w, r, "/medications?saved="+url.QueryEscape(m.Name), http.StatusSeeOther)
 }
 
 func medicationFromForm(r *http.Request) (models.Medication, error) {
 	var m models.Medication
-	m.Name = strings.TrimSpace(r.FormValue("name"))
-	m.Schedule = strings.TrimSpace(r.FormValue("schedule"))
-	m.Dose = strings.TrimSpace(r.FormValue("dose"))
-	m.Purpose = strings.TrimSpace(r.FormValue("purpose"))
-	m.Active = r.FormValue("active") == "on" || r.FormValue("active") == "true" || r.FormValue("active") == "1"
-	if m.Name == "" {
-		return m, errors.New("name is required")
+	name, dose, schedule, purpose, err := validate.MedicationFields(
+		r.FormValue("name"),
+		r.FormValue("dose"),
+		r.FormValue("schedule"),
+		r.FormValue("purpose"),
+	)
+	if err != nil {
+		m.Name, m.Dose, m.Schedule, m.Purpose = name, dose, schedule, purpose
+		m.Active = r.FormValue("active") == "on" || r.FormValue("active") == "true" || r.FormValue("active") == "1"
+		return m, err
 	}
+	m.Name, m.Dose, m.Schedule, m.Purpose = name, dose, schedule, purpose
+	m.Active = r.FormValue("active") == "on" || r.FormValue("active") == "true" || r.FormValue("active") == "1"
 	if rd := strings.TrimSpace(r.FormValue("refill_date")); rd != "" {
 		t, err := time.Parse("2006-01-02", rd)
 		if err != nil {
-			return m, errors.New("refill date must be YYYY-MM-DD")
+			return m, errors.New("last refill date must be a valid date")
 		}
 		m.RefillDate = &t
 	}
@@ -256,9 +292,13 @@ func (s *Server) getCaregivers(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) postCaregiverInvite(w http.ResponseWriter, r *http.Request) {
 	u := middleware.UserFrom(r.Context())
-	email := strings.TrimSpace(r.FormValue("email"))
+	email := strings.TrimSpace(strings.ToLower(r.FormValue("email")))
 	if email == "" || !strings.Contains(email, "@") {
 		s.render(w, r, "caregivers.html", pageData{"Error": "Enter a valid email"})
+		return
+	}
+	if !s.InviteLimit.Allow(clientIP(r) + "|create|" + u.ID) {
+		s.render(w, r, "caregivers.html", pageData{"Error": "Too many invites right now. Try again shortly."})
 		return
 	}
 	raw, hash, err := auth.NewSessionToken()
@@ -271,12 +311,79 @@ func (s *Server) postCaregiverInvite(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invite failed", http.StatusInternalServerError)
 		return
 	}
-	// MVP: show invite token once (email delivery later).
 	s.render(w, r, "caregivers.html", pageData{
 		"InviteEmail": email,
 		"InviteToken": raw,
 		"InviteURL":   s.Cfg.BaseURL + "/invite/" + raw,
 	})
+}
+
+func (s *Server) getInviteAccept(w http.ResponseWriter, r *http.Request) {
+	if middleware.UserFrom(r.Context()) != nil {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	token := strings.TrimSpace(r.PathValue("token"))
+	inv, err := s.Store.GetPendingInvite(r.Context(), auth.HashToken(token))
+	if err != nil {
+		s.render(w, r, "invite.html", pageData{"Error": "This invite link is invalid or has expired."})
+		return
+	}
+	s.render(w, r, "invite.html", pageData{
+		"InviteEmail": inv.Email,
+		"Token":       token,
+	})
+}
+
+func (s *Server) postInviteAccept(w http.ResponseWriter, r *http.Request) {
+	if middleware.UserFrom(r.Context()) != nil {
+		http.Redirect(w, r, "/", http.StatusSeeOther)
+		return
+	}
+	token := strings.TrimSpace(r.PathValue("token"))
+	displayName := strings.TrimSpace(r.FormValue("display_name"))
+	password := r.FormValue("password")
+	confirm := r.FormValue("password_confirm")
+
+	data := pageData{"Token": token, "InviteEmail": strings.TrimSpace(r.FormValue("email"))}
+	if !s.InviteLimit.Allow(clientIP(r) + "|accept|" + auth.HashToken(token)[:16]) {
+		data["Error"] = "Too many attempts. Try again in a few minutes."
+		s.render(w, r, "invite.html", data)
+		return
+	}
+	inv, err := s.Store.GetPendingInvite(r.Context(), auth.HashToken(token))
+	if err != nil {
+		data["Error"] = "This invite link is invalid or has expired."
+		s.render(w, r, "invite.html", data)
+		return
+	}
+	data["InviteEmail"] = inv.Email
+	if displayName == "" || utf8.RuneCountInString(displayName) > 100 {
+		data["Error"] = "Enter your name (up to 100 characters)."
+		s.render(w, r, "invite.html", data)
+		return
+	}
+	if len(password) < 12 {
+		data["Error"] = "Choose a password with at least 12 characters."
+		s.render(w, r, "invite.html", data)
+		return
+	}
+	if password != confirm {
+		data["Error"] = "Passwords do not match."
+		s.render(w, r, "invite.html", data)
+		return
+	}
+	u, err := s.Store.AcceptInvite(r.Context(), auth.HashToken(token), password, displayName)
+	if err != nil {
+		data["Error"] = "Could not accept this invite. It may already have been used."
+		s.render(w, r, "invite.html", data)
+		return
+	}
+	if err := s.establishSession(w, r, u); err != nil {
+		http.Error(w, "session error", http.StatusInternalServerError)
+		return
+	}
+	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 func (s *Server) getExportPDF(w http.ResponseWriter, r *http.Request) {
@@ -305,7 +412,13 @@ func (s *Server) apiLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad json"})
 		return
 	}
-	u, err := s.Store.UserByEmail(r.Context(), req.Email)
+	email := strings.TrimSpace(strings.ToLower(req.Email))
+	key := clientIP(r) + "|api|" + email
+	if !s.LoginLimit.Allow(key) {
+		writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "too many attempts"})
+		return
+	}
+	u, err := s.Store.UserByEmail(r.Context(), email)
 	if err != nil || !auth.CheckPassword(u.PasswordHash, req.Password) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid credentials"})
 		return
@@ -330,6 +443,23 @@ func (s *Server) apiLogin(w http.ResponseWriter, r *http.Request) {
 			"role":         u.Role,
 		},
 	})
+}
+
+func (s *Server) apiLogout(w http.ResponseWriter, r *http.Request) {
+	raw := ""
+	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
+		raw = strings.TrimPrefix(h, "Bearer ")
+	}
+	if raw == "" {
+		if c, err := r.Cookie(auth.SessionCookieName); err == nil {
+			raw = c.Value
+		}
+	}
+	if raw != "" {
+		_ = s.Store.DeleteSession(r.Context(), auth.HashToken(raw))
+	}
+	auth.ClearSessionCookie(w, s.Cfg.CookieSecure, s.SameSite)
+	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func (s *Server) apiAuth(r *http.Request) (*models.User, error) {
@@ -407,6 +537,10 @@ func (s *Server) apiSubmitCheckIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.Store.RecordCheckIn(r.Context(), u.HouseholdID, u.ID, req.MedicationID, req.QuestionType, req.Response, req.Status); err != nil {
+		if errors.Is(err, db.ErrDailyCheckInCap) {
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{"error": "daily check-in limit reached"})
+			return
+		}
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "could not record check-in"})
 		return
 	}
@@ -466,17 +600,15 @@ type apiMedicationBody struct {
 
 func medicationFromAPI(body apiMedicationBody) (models.Medication, error) {
 	var m models.Medication
-	m.Name = strings.TrimSpace(body.Name)
-	m.Dose = strings.TrimSpace(body.Dose)
-	m.Schedule = strings.TrimSpace(body.Schedule)
-	m.Purpose = strings.TrimSpace(body.Purpose)
+	name, dose, schedule, purpose, err := validate.MedicationFields(body.Name, body.Dose, body.Schedule, body.Purpose)
+	m.Name, m.Dose, m.Schedule, m.Purpose = name, dose, schedule, purpose
 	if body.Active == nil {
 		m.Active = true
 	} else {
 		m.Active = *body.Active
 	}
-	if m.Name == "" {
-		return m, errors.New("name is required")
+	if err != nil {
+		return m, err
 	}
 	if rd := strings.TrimSpace(body.RefillDate); rd != "" {
 		t, err := time.Parse("2006-01-02", rd)
@@ -550,11 +682,13 @@ func (s *Server) apiUpdateMedication(w http.ResponseWriter, r *http.Request) {
 
 // apiParseAssist is optional light server assist for messy OCR text.
 // The Android client confirms every field before create/update; this never saves.
+// Request bodies may include health data (PHI). Do not log body contents.
 func (s *Server) apiParseAssist(w http.ResponseWriter, r *http.Request) {
 	if _, err := s.apiAuth(r); err != nil {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, 24<<10)
 	var body struct {
 		RawText string `json:"raw_text"`
 	}
@@ -567,10 +701,11 @@ func (s *Server) apiParseAssist(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "raw_text required"})
 		return
 	}
-	if len(raw) > 20000 {
+	if utf8.RuneCountInString(raw) > 20000 {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "raw_text too long"})
 		return
 	}
+	// Path-only access log already excludes body; never log raw here.
 	writeJSON(w, http.StatusOK, labelparse.Parse(raw))
 }
 
