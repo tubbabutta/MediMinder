@@ -45,16 +45,47 @@ go run ./cmd/server
 | Auth / CSRF | `internal/auth`, `internal/csrf`, `internal/middleware` | bcrypt passwords, hashed session tokens, CSRF on forms |
 | Web UI | `web/templates`, `web/static` | Login, med list/form, caregivers, PDF link |
 | PDF export | `internal/pdf` | Drug name + refill/currency (+ purpose) |
-| Android | `android/` | Login + single-question check-in UI talking to `/api/*` |
+| Android | `android/` | Login, gentle notifications, single-question check-in UI |
+| Check-in helpers | `internal/checkin` | Daily cap (2), question rotation, snooze/skip delays |
 
 ## Roles
 
 - **Primary** patient: day-to-day check-ins; can also use web
 - **Secondary** caregivers: full edit (invite flow stub returns a one-time link)
 
-## Android
+## Android daily check-ins
 
-Open `android/` in Android Studio. Emulator API base URL defaults to `http://10.0.2.2:8080` (host machine). Use the same bootstrap user as the web app.
+Patient flow on Pixel / emulator:
+
+- After sign-in, the app schedules **two soft local reminders** (about 10:00 and 16:00 device time).
+- Each notification opens **one** question: still taking / when / how much for a single medication.
+- **Remind me later** (snooze) and **Skip for now** are always available; there is no hard block.
+- The API rotates medications on a **~monthly** cadence after an answer, and advances question types so the same field is not re-asked next.
+- Soft daily cap: at most **two** answered/skipped prompts per UTC day (snoozes do not burn the allowance).
+
+### Run on emulator
+
+1. Start the API: `docker compose up --build` (or `go run ./cmd/server` with Postgres).
+2. Add at least one medication in the web UI (http://localhost:8080).
+3. Open `android/` in Android Studio, run on an API 29+ emulator.
+4. Default API base URL is `http://10.0.2.2:8080` (host loopback from the emulator).
+5. Sign in with bootstrap credentials from `.env` / `.env.example`.
+6. Allow notifications when prompted.
+7. Answer with **Yes/No** or the text field; try **Remind me later** and **Skip for now**.
+8. Debug builds show **Send test reminder** to post a notification immediately without waiting for 10:00/16:00.
+
+### Run on a Pixel (USB)
+
+1. Enable USB debugging; connect the Pixel.
+2. Forward the host API port: `adb reverse tcp:8080 tcp:8080`
+3. In `android/app/build.gradle.kts`, set `API_BASE_URL` to `"http://127.0.0.1:8080"`, sync, and run on the device.
+4. Sign in, allow notifications, use **Send test reminder** (debug) or wait for the scheduled slots.
+
+### API tests (host)
+
+```bash
+go test ./internal/checkin/...
+```
 
 ## Security basics in this skeleton
 
@@ -68,8 +99,8 @@ Open `android/` in Android Studio. Emulator API base URL defaults to `http://10.
 ## API sketch (Android)
 
 - `POST /api/login` → `{ token }`
-- `GET /api/check-ins/next` (Bearer) → one prompt or null
-- `POST /api/check-ins` (Bearer) → `answered` / `snoozed` / `skipped`
+- `GET /api/check-ins/next` (Bearer) → `{ prompt, remaining_today }` (`prompt` may be `null`)
+- `POST /api/check-ins` (Bearer) → body `{ medication_id, question_type, response, status }` where `status` is `answered` / `snoozed` / `skipped`
 - `GET /api/medications` (Bearer)
 
 ## Requirements source

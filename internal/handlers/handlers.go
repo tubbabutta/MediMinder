@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/tubbabutta/MediMinder/internal/auth"
+	"github.com/tubbabutta/MediMinder/internal/checkin"
 	"github.com/tubbabutta/MediMinder/internal/config"
 	"github.com/tubbabutta/MediMinder/internal/csrf"
 	"github.com/tubbabutta/MediMinder/internal/db"
@@ -345,16 +346,28 @@ func (s *Server) apiNextCheckIn(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return
 	}
+	used, err := s.Store.CountDailyCheckIns(r.Context(), u.HouseholdID)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "db error"})
+		return
+	}
+	remaining := checkin.RemainingToday(used)
 	prompt, err := s.Store.NextCheckInPrompt(r.Context(), u.HouseholdID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
-			writeJSON(w, http.StatusOK, map[string]any{"prompt": nil})
+			writeJSON(w, http.StatusOK, map[string]any{
+				"prompt":          nil,
+				"remaining_today": remaining,
+			})
 			return
 		}
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "db error"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"prompt": prompt})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"prompt":          prompt,
+		"remaining_today": remaining,
+	})
 }
 
 func (s *Server) apiSubmitCheckIn(w http.ResponseWriter, r *http.Request) {
@@ -377,6 +390,16 @@ func (s *Server) apiSubmitCheckIn(w http.ResponseWriter, r *http.Request) {
 	case string(models.CheckInAnswered), string(models.CheckInSnoozed), string(models.CheckInSkipped):
 	default:
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid status"})
+		return
+	}
+	switch req.QuestionType {
+	case string(models.QuestionStillTaking), string(models.QuestionWhen), string(models.QuestionHowMuch):
+	default:
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid question_type"})
+		return
+	}
+	if strings.TrimSpace(req.MedicationID) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "medication_id required"})
 		return
 	}
 	if err := s.Store.RecordCheckIn(r.Context(), u.HouseholdID, u.ID, req.MedicationID, req.QuestionType, req.Response, req.Status); err != nil {

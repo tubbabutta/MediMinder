@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"golang.org/x/crypto/bcrypt"
 
+	"github.com/tubbabutta/MediMinder/internal/checkin"
 	"github.com/tubbabutta/MediMinder/internal/models"
 )
 
@@ -311,7 +312,30 @@ func (s *Store) AcceptInvite(ctx context.Context, tokenHash, password, displayNa
 	return &u, nil
 }
 
+// CountDailyCheckIns counts answered/skipped check-ins for the household since UTC midnight.
+// Snoozes are excluded so deferring never burns the soft daily allowance.
+func (s *Store) CountDailyCheckIns(ctx context.Context, householdID string) (int, error) {
+	var n int
+	err := s.Pool.QueryRow(ctx, `
+		SELECT COUNT(*)::int
+		FROM check_ins ci
+		JOIN medications m ON m.id = ci.medication_id
+		WHERE m.household_id = $1
+		  AND ci.status IN ('answered', 'skipped')
+		  AND ci.created_at >= date_trunc('day', now() AT TIME ZONE 'UTC')`).Scan(&n)
+	return n, err
+}
+
 func (s *Store) NextCheckInPrompt(ctx context.Context, householdID string) (*models.CheckInPrompt, error) {
+	used, err := s.CountDailyCheckIns(ctx, householdID)
+	if err != nil {
+		return nil, err
+	}
+	remaining := checkin.RemainingToday(used)
+	if remaining == 0 {
+		return nil, pgx.ErrNoRows
+	}
+
 	row := s.Pool.QueryRow(ctx, `
 		SELECT id, name, schedule, dose
 		FROM medications
@@ -325,28 +349,28 @@ func (s *Store) NextCheckInPrompt(ctx context.Context, householdID string) (*mod
 		return nil, err
 	}
 
-	// Rotate question types by day-of-month buckets for monthly re-check variety.
-	day := time.Now().UTC().Day()
-	qType := models.QuestionStillTaking
-	prompt := fmt.Sprintf("Are you still taking %s?", name)
-	current := ""
-	switch day % 3 {
-	case 1:
-		qType = models.QuestionWhen
-		prompt = fmt.Sprintf("When do you take %s?", name)
-		current = schedule
-	case 2:
-		qType = models.QuestionHowMuch
-		prompt = fmt.Sprintf("How much %s do you take?", name)
-		current = dose
+	var lastType *string
+	_ = s.Pool.QueryRow(ctx, `
+		SELECT question_type
+		FROM check_ins
+		WHERE medication_id = $1
+		ORDER BY created_at DESC
+		LIMIT 1`, id).Scan(&lastType)
+
+	last := ""
+	if lastType != nil {
+		last = *lastType
 	}
+	qType := checkin.NextQuestionType(last)
+	prompt, current := checkin.BuildPrompt(qType, name, schedule, dose)
 
 	return &models.CheckInPrompt{
-		MedicationID: id,
-		Name:         name,
-		QuestionType: string(qType),
-		Prompt:       prompt,
-		CurrentValue: current,
+		MedicationID:   id,
+		Name:           name,
+		QuestionType:   string(qType),
+		Prompt:         prompt,
+		CurrentValue:   current,
+		RemainingToday: remaining,
 	}, nil
 }
 
@@ -371,12 +395,7 @@ func (s *Store) RecordCheckIn(ctx context.Context, householdID, userID, medicati
 		return err
 	}
 
-	next := time.Now().UTC().Add(30 * 24 * time.Hour) // monthly rotation default
-	if status == string(models.CheckInSnoozed) {
-		next = time.Now().UTC().Add(4 * time.Hour)
-	} else if status == string(models.CheckInSkipped) {
-		next = time.Now().UTC().Add(24 * time.Hour)
-	}
+	next := checkin.NextCheckAt(status, time.Now())
 
 	switch {
 	case status == string(models.CheckInAnswered) && questionType == string(models.QuestionStillTaking):
