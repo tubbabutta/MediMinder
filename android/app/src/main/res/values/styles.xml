@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Shape.MediMinder.Small" parent="ShapeAppearance.Material3.Corner.Small">
+        <item name="cornerSize">12dp</item>
+    </style>
+    <style name="Shape.MediMinder.Medium" parent="ShapeAppearance.Material3.Corner.Medium">
+        <item name="cornerSize">16dp</item>
+    </style>
+    <style name="Shape.MediMinder.Large" parent="ShapeAppearance.Material3.Corner.Large">
+        <item name="cornerSize">24dp</item>
+    </style>
+
+    <style name="Widget.MediMinder.Button" parent="Widget.Material3.Button">
+        <item name="android:minHeight">72dp</item>
+        <item name="android:textSize">18sp</item>
+        <item name="cornerRadius">20dp</item>
+    </style>
+
+    <style name="Widget.MediMinder.Button.Tonal" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:minHeight">64dp</item>
+        <item name="android:textSize">17sp</item>
+        <item name="cornerRadius">20dp</item>
+    </style>
+
+    <style name="Widget.MediMinder.Button.Outlined" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:minHeight">64dp</item>
+        <item name="android:textSize">17sp</item>
+        <item name="cornerRadius">20dp</item>
+    </style>
+
+    <style name="Widget.MediMinder.Button.Text" parent="Widget.Material3.Button.TextButton">
+        <item name="android:minHeight">56dp</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <style name="Widget.MediMinder.TextInput" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxCornerRadiusTopStart">16dp</item>
+        <item name="boxCornerRadiusTopEnd">16dp</item>
+        <item name="boxCornerRadiusBottomStart">16dp</item>
+        <item name="boxCornerRadiusBottomEnd">16dp</item>
+        <item name="boxStrokeWidth">1.5dp</item>
+    </style>
+
+    <style name="TextAppearance.MediMinder.ScreenTitle" parent="TextAppearance.Material3.HeadlineMedium">
+        <item name="android:textColor">@color/md_theme_on_surface</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">-0.01</item>
+    </style>
+
+    <style name="TextAppearance.MediMinder.Prompt" parent="TextAppearance.Material3.HeadlineSmall">
+        <item name="android:textColor">@color/md_theme_on_surface</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:lineSpacingMultiplier">1.2</item>
+    </style>
+
+    <style name="TextAppearance.MediMinder.Support" parent="TextAppearance.Material3.BodyLarge">
+        <item name="android:textColor">@color/md_theme_on_surface_variant</item>
+    </style>
+
+    <style name="TextAppearance.MediMinder.Status" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textColor">@color/md_theme_primary</item>
+    </style>
+</resources>

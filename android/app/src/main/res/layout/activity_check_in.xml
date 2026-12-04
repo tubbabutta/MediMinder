@@ -1,75 +1,74 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:fillViewport="true">
+    android:fillViewport="true"
+    android:clipToPadding="false">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="28dp">
+        android:paddingHorizontal="@dimen/screen_padding_horizontal"
+        android:paddingTop="@dimen/screen_padding_vertical"
+        android:paddingBottom="40dp">
 
         <TextView
+            android:id="@+id/screenTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="@string/check_in_title"
-            android:textSize="28sp"
-            android:textStyle="bold" />
+            android:textAppearance="@style/TextAppearance.MediMinder.ScreenTitle" />
 
         <TextView
             android:id="@+id/statusText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
+            android:layout_marginTop="@dimen/space_after_title"
+            android:minHeight="24dp"
             android:text="@string/check_in_reassurance"
-            android:textSize="16sp" />
+            android:textAppearance="@style/TextAppearance.MediMinder.Support" />
 
         <TextView
             android:id="@+id/promptText"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:lineSpacingMultiplier="1.15"
-            android:textSize="24sp"
-            android:textStyle="bold" />
+            android:layout_marginTop="@dimen/space_before_prompt"
+            android:textAppearance="@style/TextAppearance.MediMinder.Prompt" />
 
         <LinearLayout
             android:id="@+id/yesNoRow"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="@dimen/space_before_actions"
             android:orientation="horizontal"
             android:visibility="gone">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/yesButton"
                 android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_marginEnd="8dp"
+                android:layout_height="@dimen/primary_button_height"
+                android:layout_marginEnd="10dp"
                 android:layout_weight="1"
-                android:text="@string/yes"
-                android:textSize="18sp" />
+                android:text="@string/yes" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/noButton"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/Widget.MediMinder.Button.Outlined"
                 android:layout_width="0dp"
-                android:layout_height="64dp"
-                android:layout_marginStart="8dp"
+                android:layout_height="@dimen/primary_button_height"
+                android:layout_marginStart="10dp"
                 android:layout_weight="1"
-                android:text="@string/no"
-                android:textSize="18sp" />
+                android:text="@string/no" />
         </LinearLayout>
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/answerLayout"
+            style="@style/Widget.MediMinder.TextInput"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:visibility="gone"
-            app:boxStrokeWidth="2dp">
+            android:layout_marginTop="@dimen/space_before_actions"
+            android:visibility="gone">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/answerInput"
@@ -77,35 +76,25 @@
                 android:layout_height="wrap_content"
                 android:hint="@string/answer_hint"
                 android:inputType="text"
-                android:minHeight="64dp"
+                android:minHeight="72dp"
                 android:textSize="20sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/submitButton"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
+            android:layout_height="@dimen/primary_button_height"
             android:layout_marginTop="16dp"
             android:text="@string/save_answer"
-            android:textSize="18sp"
             android:visibility="gone" />
 
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/snoozeButton"
-            style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+            android:id="@+id/notNowButton"
+            style="@style/Widget.MediMinder.Button.Tonal"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
+            android:layout_height="@dimen/secondary_button_height"
             android:layout_marginTop="20dp"
-            android:text="@string/snooze"
-            android:textSize="16sp" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/skipButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:text="@string/skip_for_now"
-            android:textSize="16sp" />
+            android:text="@string/not_now" />
 
         <LinearLayout
             android:id="@+id/caughtUpActions"
@@ -117,34 +106,43 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/scanLabelButton"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                style="@style/Widget.MediMinder.Button.Outlined"
                 android:layout_width="match_parent"
-                android:layout_height="56dp"
-                android:text="@string/scan_label"
-                android:textSize="16sp" />
+                android:layout_height="@dimen/secondary_button_height"
+                android:text="@string/scan_label" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/refreshButton"
-                style="@style/Widget.MaterialComponents.Button.TextButton"
+                style="@style/Widget.MediMinder.Button.Text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
                 android:text="@string/refresh" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/signOutButton"
+                style="@style/Widget.MediMinder.Button.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/sign_out" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/testReminderButton"
+                style="@style/Widget.MediMinder.Button.Text"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="@string/test_reminder"
+                android:visibility="gone" />
         </LinearLayout>
 
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/signOutButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="match_parent"
+        <ProgressBar
+            android:id="@+id/connectingProgress"
+            style="?android:attr/progressBarStyle"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/sign_out" />
-
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/testReminderButton"
-            style="@style/Widget.MaterialComponents.Button.TextButton"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="@string/test_reminder"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="24dp"
+            android:indeterminateTint="?attr/colorPrimary"
             android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

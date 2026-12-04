@@ -4,7 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
-import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
 import androidx.lifecycle.lifecycleScope
@@ -19,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import androidx.activity.result.contract.ActivityResultContracts
 
 /**
  * Capture or pick a prescription label photo, run on-device OCR + parse,
@@ -52,7 +51,8 @@ class LabelScanActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         session = SessionStore(this)
         if (session.token.isNullOrBlank()) {
-            startActivity(Intent(this, LoginActivity::class.java))
+            // Scan is only opened from an authenticated check-in hub.
+            startActivity(Intent(this, CheckInActivity::class.java))
             finish()
             return
         }
@@ -76,26 +76,23 @@ class LabelScanActivity : AppCompatActivity() {
             setBusy(true, getString(R.string.label_reading))
             takePicture.launch(uri)
         } catch (e: Exception) {
-            setBusy(false, null)
-            Toast.makeText(this, e.message ?: getString(R.string.label_ocr_failed), Toast.LENGTH_LONG).show()
+            setBusy(false, e.message ?: getString(R.string.label_ocr_failed))
         }
     }
 
     private fun processImage(uri: Uri) {
         val token = session.token ?: return
-        setBusy(true, getString(R.string.label_reading))
         lifecycleScope.launch {
             try {
+                setBusy(true, getString(R.string.label_reading))
                 val raw = withContext(Dispatchers.IO) { LabelOcr.recognize(this@LabelScanActivity, uri) }
                 if (raw.isBlank()) {
-                    setBusy(false, null)
-                    Toast.makeText(this@LabelScanActivity, R.string.label_ocr_empty, Toast.LENGTH_LONG).show()
+                    setBusy(false, getString(R.string.label_ocr_empty))
                     return@launch
                 }
                 var parsed = withContext(Dispatchers.Default) { LabelParser.parse(raw) }
                 if (!parsed.hasName || parsed.confidence < 0.45) {
-                    binding.statusText.text = getString(R.string.label_assist_hint)
-                    binding.statusText.visibility = View.VISIBLE
+                    setBusy(true, getString(R.string.label_assist_hint))
                     parsed = withContext(Dispatchers.IO) {
                         try {
                             api.parseAssist(token, raw)
@@ -108,11 +105,7 @@ class LabelScanActivity : AppCompatActivity() {
                 }
                 openConfirm(parsed)
             } catch (e: Exception) {
-                Toast.makeText(
-                    this@LabelScanActivity,
-                    e.message ?: getString(R.string.label_ocr_failed),
-                    Toast.LENGTH_LONG
-                ).show()
+                setBusy(false, e.message ?: getString(R.string.label_ocr_failed))
             } finally {
                 setBusy(false, null)
             }
@@ -150,7 +143,7 @@ class LabelScanActivity : AppCompatActivity() {
         binding.takePhotoButton.isEnabled = !busy
         binding.pickPhotoButton.isEnabled = !busy
         if (message.isNullOrBlank()) {
-            binding.statusText.visibility = View.GONE
+            if (!busy) binding.statusText.visibility = View.GONE
         } else {
             binding.statusText.visibility = View.VISIBLE
             binding.statusText.text = message

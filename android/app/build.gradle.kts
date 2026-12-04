@@ -11,10 +11,13 @@ android {
         applicationId = "com.mediminder.app"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
         // Override per build type. Release must be HTTPS.
         buildConfigField("String", "API_BASE_URL", "\"https://api.example.com\"")
+        buildConfigField("boolean", "SKIP_LOGIN_UI", "false")
+        buildConfigField("String", "DEBUG_BOOTSTRAP_EMAIL", "\"\"")
+        buildConfigField("String", "DEBUG_BOOTSTRAP_PASSWORD", "\"\"")
         manifestPlaceholders["usesCleartextTraffic"] = "false"
     }
 
@@ -23,11 +26,18 @@ android {
             // Emulator → host machine. For a USB Pixel use `adb reverse tcp:8080 tcp:8080`
             // and switch this to "http://127.0.0.1:8080".
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
+            // Matches local .env.example bootstrap. Never shown in UI; debug-only.
+            buildConfigField("boolean", "SKIP_LOGIN_UI", "true")
+            buildConfigField("String", "DEBUG_BOOTSTRAP_EMAIL", "\"patient@example.com\"")
+            buildConfigField("String", "DEBUG_BOOTSTRAP_PASSWORD", "\"change-me-now\"")
             manifestPlaceholders["usesCleartextTraffic"] = "true"
         }
         release {
             isMinifyEnabled = false
             buildConfigField("String", "API_BASE_URL", "\"https://api.example.com\"")
+            buildConfigField("boolean", "SKIP_LOGIN_UI", "false")
+            buildConfigField("String", "DEBUG_BOOTSTRAP_EMAIL", "\"\"")
+            buildConfigField("String", "DEBUG_BOOTSTRAP_PASSWORD", "\"\"")
             manifestPlaceholders["usesCleartextTraffic"] = "false"
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
