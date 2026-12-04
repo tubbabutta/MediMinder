@@ -17,6 +17,7 @@ import (
 	"github.com/tubbabutta/MediMinder/internal/config"
 	"github.com/tubbabutta/MediMinder/internal/csrf"
 	"github.com/tubbabutta/MediMinder/internal/db"
+	"github.com/tubbabutta/MediMinder/internal/labelparse"
 	"github.com/tubbabutta/MediMinder/internal/middleware"
 	"github.com/tubbabutta/MediMinder/internal/models"
 	"github.com/tubbabutta/MediMinder/internal/pdf"
@@ -80,6 +81,9 @@ func (s *Server) Routes() http.Handler {
 	mux.Handle("GET /api/check-ins/next", middleware.RequireUser(http.HandlerFunc(s.apiNextCheckIn)))
 	mux.Handle("POST /api/check-ins", middleware.RequireUser(http.HandlerFunc(s.apiSubmitCheckIn)))
 	mux.Handle("GET /api/medications", middleware.RequireUser(http.HandlerFunc(s.apiListMedications)))
+	mux.Handle("POST /api/medications", middleware.RequireUser(http.HandlerFunc(s.apiCreateMedication)))
+	mux.Handle("PUT /api/medications/{id}", middleware.RequireUser(http.HandlerFunc(s.apiUpdateMedication)))
+	mux.Handle("POST /api/medications/parse-assist", middleware.RequireUser(http.HandlerFunc(s.apiParseAssist)))
 
 	var h http.Handler = mux
 	h = middleware.CSRF(s.CSRF)(h)
@@ -420,7 +424,154 @@ func (s *Server) apiListMedications(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "db error"})
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"medications": meds})
+	out := make([]map[string]any, 0, len(meds))
+	for _, m := range meds {
+		out = append(out, medicationAPIMap(m))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"medications": out})
+}
+
+func medicationAPIMap(m models.Medication) map[string]any {
+	out := map[string]any{
+		"id":           m.ID,
+		"household_id": m.HouseholdID,
+		"name":         m.Name,
+		"active":       m.Active,
+		"schedule":     m.Schedule,
+		"dose":         m.Dose,
+		"purpose":      m.Purpose,
+		"created_at":   m.CreatedAt,
+		"updated_at":   m.UpdatedAt,
+	}
+	if m.RefillDate != nil {
+		out["refill_date"] = m.RefillDate.Format("2006-01-02")
+	}
+	if m.LastConfirmedAt != nil {
+		out["last_confirmed_at"] = m.LastConfirmedAt
+	}
+	if m.NextCheckAt != nil {
+		out["next_check_at"] = m.NextCheckAt
+	}
+	return out
+}
+
+type apiMedicationBody struct {
+	Name       string `json:"name"`
+	Dose       string `json:"dose"`
+	Schedule   string `json:"schedule"`
+	Purpose    string `json:"purpose"`
+	RefillDate string `json:"refill_date"`
+	Active     *bool  `json:"active"`
+}
+
+func medicationFromAPI(body apiMedicationBody) (models.Medication, error) {
+	var m models.Medication
+	m.Name = strings.TrimSpace(body.Name)
+	m.Dose = strings.TrimSpace(body.Dose)
+	m.Schedule = strings.TrimSpace(body.Schedule)
+	m.Purpose = strings.TrimSpace(body.Purpose)
+	if body.Active == nil {
+		m.Active = true
+	} else {
+		m.Active = *body.Active
+	}
+	if m.Name == "" {
+		return m, errors.New("name is required")
+	}
+	if rd := strings.TrimSpace(body.RefillDate); rd != "" {
+		t, err := time.Parse("2006-01-02", rd)
+		if err != nil {
+			return m, errors.New("refill_date must be YYYY-MM-DD")
+		}
+		m.RefillDate = &t
+	}
+	return m, nil
+}
+
+func (s *Server) apiCreateMedication(w http.ResponseWriter, r *http.Request) {
+	u, err := s.apiAuth(r)
+	if err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	var body apiMedicationBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad json"})
+		return
+	}
+	m, err := medicationFromAPI(body)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	m.HouseholdID = u.HouseholdID
+	out, err := s.Store.CreateMedication(r.Context(), m)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "save failed"})
+		return
+	}
+	writeJSON(w, http.StatusCreated, map[string]any{"medication": medicationAPIMap(*out)})
+}
+
+func (s *Server) apiUpdateMedication(w http.ResponseWriter, r *http.Request) {
+	u, err := s.apiAuth(r)
+	if err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	id := strings.TrimSpace(r.PathValue("id"))
+	if id == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "id required"})
+		return
+	}
+	if _, err := s.Store.GetMedication(r.Context(), u.HouseholdID, id); err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not found"})
+		return
+	}
+	var body apiMedicationBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad json"})
+		return
+	}
+	m, err := medicationFromAPI(body)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	m.ID = id
+	m.HouseholdID = u.HouseholdID
+	out, err := s.Store.UpdateMedication(r.Context(), m)
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "save failed"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"medication": medicationAPIMap(*out)})
+}
+
+// apiParseAssist is optional light server assist for messy OCR text.
+// The Android client confirms every field before create/update; this never saves.
+func (s *Server) apiParseAssist(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.apiAuth(r); err != nil {
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
+		return
+	}
+	var body struct {
+		RawText string `json:"raw_text"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "bad json"})
+		return
+	}
+	raw := strings.TrimSpace(body.RawText)
+	if raw == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "raw_text required"})
+		return
+	}
+	if len(raw) > 20000 {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "raw_text too long"})
+		return
+	}
+	writeJSON(w, http.StatusOK, labelparse.Parse(raw))
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

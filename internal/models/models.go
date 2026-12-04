@@ -20,18 +20,18 @@ type User struct {
 }
 
 type Medication struct {
-	ID               string
-	HouseholdID      string
-	Name             string
-	Active           bool
-	Schedule         string
-	Dose             string
-	RefillDate       *time.Time
-	Purpose          string
-	LastConfirmedAt  *time.Time
-	NextCheckAt      *time.Time
-	CreatedAt        time.Time
-	UpdatedAt        time.Time
+	ID              string     `json:"id"`
+	HouseholdID     string     `json:"household_id"`
+	Name            string     `json:"name"`
+	Active          bool       `json:"active"`
+	Schedule        string     `json:"schedule"`
+	Dose            string     `json:"dose"`
+	RefillDate      *time.Time `json:"refill_date,omitempty"`
+	Purpose         string     `json:"purpose"`
+	LastConfirmedAt *time.Time `json:"last_confirmed_at,omitempty"`
+	NextCheckAt     *time.Time `json:"next_check_at,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
 }
 
 type CheckInQuestionType string
