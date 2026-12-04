@@ -20,9 +20,12 @@ type Config struct {
 	BootstrapEmail    string
 	BootstrapPassword string
 	BootstrapName     string
-	SessionTTL        time.Duration
-	WebDir            string
-	MigrationsDir     string
+	// InstallAPIToken, when set, gates /api/* to this MediMinder install only.
+	// Does not affect other Magrathea services; empty disables the gate.
+	InstallAPIToken string
+	SessionTTL      time.Duration
+	WebDir          string
+	MigrationsDir   string
 }
 
 func Load() (Config, error) {
@@ -38,6 +41,7 @@ func Load() (Config, error) {
 		BootstrapEmail:    getenv("BOOTSTRAP_EMAIL", "patient@example.com"),
 		BootstrapPassword: getenv("BOOTSTRAP_PASSWORD", "change-me-now"),
 		BootstrapName:     getenv("BOOTSTRAP_NAME", "Primary Patient"),
+		InstallAPIToken:   strings.TrimSpace(os.Getenv("INSTALL_API_TOKEN")),
 		SessionTTL:        14 * 24 * time.Hour,
 		WebDir:            getenv("WEB_DIR", "web"),
 		MigrationsDir:     getenv("MIGRATIONS_DIR", "migrations"),

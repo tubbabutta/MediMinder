@@ -94,7 +94,7 @@ class CheckInActivity : AppCompatActivity() {
         setConnecting(true)
         lifecycleScope.launch {
             try {
-                withContext(Dispatchers.IO) { DebugSession.ensureToken(session, api) }
+                withContext(Dispatchers.IO) { DebugSession.ensureToken(session) }
                 setConnecting(false)
                 loadPrompt()
             } catch (e: Exception) {

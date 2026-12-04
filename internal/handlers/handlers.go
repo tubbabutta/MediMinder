@@ -99,7 +99,15 @@ func (s *Server) Routes() http.Handler {
 
 	var h http.Handler = mux
 	h = middleware.CSRF(s.CSRF)(h)
-	h = middleware.SessionAuth{Store: s.Store, Secure: s.Cfg.CookieSecure, Site: s.SameSite}.Middleware(h)
+	h = middleware.SessionAuth{
+		Store:          s.Store,
+		Secure:         s.Cfg.CookieSecure,
+		Site:           s.SameSite,
+		InstallToken:   s.Cfg.InstallAPIToken,
+		BootstrapEmail: s.Cfg.BootstrapEmail,
+	}.Middleware(h)
+	// MediMinder API only: optional install token. Does not touch other Magrathea apps.
+	h = middleware.RequireInstallToken(s.Cfg.InstallAPIToken)(h)
 	h = middleware.SecurityHeaders(h)
 	h = middleware.RequestLog(h)
 	return h

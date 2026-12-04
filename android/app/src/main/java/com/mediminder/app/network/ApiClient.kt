@@ -30,6 +30,16 @@ class ApiClient(
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
+        // Magrathea MediMinder host only + install-bound token header.
+        .addInterceptor(ApiHostGuard())
+        .addInterceptor { chain ->
+            val b = chain.request().newBuilder()
+            val install = BuildConfig.INSTALL_API_TOKEN
+            if (install.isNotBlank()) {
+                b.header("X-MediMinder-Install-Token", install)
+            }
+            chain.proceed(b.build())
+        }
         .build()
 
     private val json = "application/json; charset=utf-8".toMediaType()

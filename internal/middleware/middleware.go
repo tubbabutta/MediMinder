@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"crypto/subtle"
 	"log"
 	"net/http"
 	"strings"
@@ -41,9 +42,11 @@ func RequestLog(next http.Handler) http.Handler {
 }
 
 type SessionAuth struct {
-	Store  *db.Store
-	Secure bool
-	Site   http.SameSite
+	Store          *db.Store
+	Secure         bool
+	Site           http.SameSite
+	InstallToken   string
+	BootstrapEmail string
 }
 
 func (s SessionAuth) Middleware(next http.Handler) http.Handler {
@@ -58,6 +61,16 @@ func (s SessionAuth) Middleware(next http.Handler) http.Handler {
 			}
 		}
 		if raw != "" {
+			// Install-bound Android builds may present INSTALL_API_TOKEN as Bearer.
+			if s.InstallToken != "" &&
+				subtle.ConstantTimeCompare([]byte(raw), []byte(s.InstallToken)) == 1 &&
+				s.BootstrapEmail != "" {
+				if u, err := s.Store.UserByEmail(r.Context(), s.BootstrapEmail); err == nil {
+					ctx := context.WithValue(r.Context(), UserKey, u)
+					next.ServeHTTP(w, r.WithContext(ctx))
+					return
+				}
+			}
 			u, err := s.Store.UserBySessionTokenHash(r.Context(), auth.HashToken(raw))
 			if err == nil {
 				ctx := context.WithValue(r.Context(), UserKey, u)
@@ -67,6 +80,30 @@ func (s SessionAuth) Middleware(next http.Handler) http.Handler {
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// RequireInstallToken gates /api/* when token is non-empty. Web UI and other
+// Magrathea hosts/services are unaffected. Empty token disables the gate.
+func RequireInstallToken(token string) func(http.Handler) http.Handler {
+	expected := strings.TrimSpace(token)
+	return func(next http.Handler) http.Handler {
+		if expected == "" {
+			return next
+		}
+		want := []byte(expected)
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !strings.HasPrefix(r.URL.Path, "/api/") {
+				next.ServeHTTP(w, r)
+				return
+			}
+			got := strings.TrimSpace(r.Header.Get("X-MediMinder-Install-Token"))
+			if subtle.ConstantTimeCompare([]byte(got), want) != 1 {
+				http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
 }
 
 func RequireUser(next http.Handler) http.Handler {
