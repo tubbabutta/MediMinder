@@ -5,8 +5,10 @@ services:
       POSTGRES_USER: mediminder
       POSTGRES_PASSWORD: mediminder
       POSTGRES_DB: mediminder
-    ports:
-      - "5432:5432"
+    # Not published to the host by default. For local psql tooling only:
+    # ports: ["5432:5432"]
+    expose:
+      - "5432"
     volumes:
       - mediminder_pg:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +27,9 @@ services:
       DATABASE_URL: postgres://mediminder:mediminder@db:5432/mediminder?sslmode=disable
       HTTP_ADDR: :8080
       BASE_URL: http://localhost:8080
+      # Local compose defaults. Outside development, set COOKIE_SECURE=true and real secrets.
       COOKIE_SECURE: "false"
+      APP_ENV: development
     ports:
       - "8080:8080"
     depends_on:

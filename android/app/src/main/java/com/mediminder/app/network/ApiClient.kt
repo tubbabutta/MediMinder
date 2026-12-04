@@ -53,6 +53,20 @@ class ApiClient(
         }
     }
 
+    fun logout(token: String) {
+        val req = Request.Builder()
+            .url("$baseUrl/api/logout")
+            .header("Authorization", "Bearer $token")
+            .header("Accept", "application/json")
+            .post("{}".toRequestBody(json))
+            .build()
+        client.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful && resp.code != 401) {
+                throw IllegalStateException("Logout failed (${resp.code})")
+            }
+        }
+    }
+
     fun nextCheckIn(token: String): NextCheckInResult {
         val req = Request.Builder()
             .url("$baseUrl/api/check-ins/next")

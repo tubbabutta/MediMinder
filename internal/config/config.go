@@ -43,30 +43,71 @@ func Load() (Config, error) {
 		MigrationsDir:     getenv("MIGRATIONS_DIR", "migrations"),
 	}
 
-	var missing []string
+	dev := isDevelopment(cfg.AppEnv)
+	var problems []string
 	if cfg.DatabaseURL == "" {
-		missing = append(missing, "DATABASE_URL")
+		problems = append(problems, "DATABASE_URL is required")
 	}
-	if cfg.SessionSecret == "" || cfg.SessionSecret == "change-me-to-a-long-random-string" {
-		if cfg.AppEnv != "development" {
-			missing = append(missing, "SESSION_SECRET")
+	if isWeakSecret(cfg.SessionSecret) {
+		if !dev {
+			problems = append(problems, "SESSION_SECRET must be a non-default value outside development")
+		} else if cfg.SessionSecret == "" {
+			cfg.SessionSecret = "dev-only-session-secret-not-for-prod"
 		}
 	}
-	if cfg.CSRFSecret == "" || cfg.CSRFSecret == "change-me-to-another-long-random-string" {
-		if cfg.AppEnv != "development" {
-			missing = append(missing, "CSRF_SECRET")
+	if isWeakSecret(cfg.CSRFSecret) {
+		if !dev {
+			problems = append(problems, "CSRF_SECRET must be a non-default value outside development")
+		} else if cfg.CSRFSecret == "" {
+			cfg.CSRFSecret = "dev-only-csrf-secret-not-for-prod"
 		}
 	}
-	if len(missing) > 0 {
-		return Config{}, fmt.Errorf("missing required env: %s", strings.Join(missing, ", "))
+	if !dev {
+		if isWeakBootstrapPassword(cfg.BootstrapPassword) {
+			problems = append(problems, "BOOTSTRAP_PASSWORD must not use a known-weak value outside development")
+		}
+		if !cfg.CookieSecure {
+			problems = append(problems, "COOKIE_SECURE must be true outside development")
+		}
 	}
-	if cfg.SessionSecret == "" {
-		cfg.SessionSecret = "dev-only-session-secret-not-for-prod"
-	}
-	if cfg.CSRFSecret == "" {
-		cfg.CSRFSecret = "dev-only-csrf-secret-not-for-prod"
+	if len(problems) > 0 {
+		return Config{}, fmt.Errorf("config: %s", strings.Join(problems, "; "))
 	}
 	return cfg, nil
+}
+
+func isDevelopment(env string) bool {
+	switch strings.ToLower(strings.TrimSpace(env)) {
+	case "", "development", "dev", "local":
+		return true
+	default:
+		return false
+	}
+}
+
+func isWeakSecret(v string) bool {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return true
+	}
+	switch v {
+	case "change-me-to-a-long-random-string",
+		"change-me-to-another-long-random-string",
+		"dev-only-session-secret-not-for-prod",
+		"dev-only-csrf-secret-not-for-prod",
+		"secret", "changeme", "password":
+		return true
+	}
+	return len(v) < 16
+}
+
+func isWeakBootstrapPassword(v string) bool {
+	switch strings.TrimSpace(v) {
+	case "", "change-me-now", "password", "changeme", "mediminder", "admin":
+		return true
+	default:
+		return len(strings.TrimSpace(v)) < 12
+	}
 }
 
 func getenv(key, fallback string) string {

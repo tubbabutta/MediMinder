@@ -13,9 +13,27 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0"
-        // Emulator → host machine. For a USB Pixel use `adb reverse tcp:8080 tcp:8080`
-        // and switch this to "http://127.0.0.1:8080".
-        buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
+        // Override per build type. Release must be HTTPS.
+        buildConfigField("String", "API_BASE_URL", "\"https://api.example.com\"")
+        manifestPlaceholders["usesCleartextTraffic"] = "false"
+    }
+
+    buildTypes {
+        debug {
+            // Emulator → host machine. For a USB Pixel use `adb reverse tcp:8080 tcp:8080`
+            // and switch this to "http://127.0.0.1:8080".
+            buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
+            manifestPlaceholders["usesCleartextTraffic"] = "true"
+        }
+        release {
+            isMinifyEnabled = false
+            buildConfigField("String", "API_BASE_URL", "\"https://api.example.com\"")
+            manifestPlaceholders["usesCleartextTraffic"] = "false"
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
     }
 
     buildFeatures {
@@ -40,6 +58,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
+    implementation("androidx.security:security-crypto:1.0.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
